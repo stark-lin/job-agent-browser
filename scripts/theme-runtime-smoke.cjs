@@ -15,6 +15,7 @@ app.once('browser-window-created', (_event, window) => {
       response.setHeader('Content-Type', 'text/html'); response.end('<title>Theme fixture</title><h1>Website appearance</h1>')
     })
     try {
+      await require('./complete-onboarding.cjs')(window)
       await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
       const origin = `http://127.0.0.1:${server.address().port}`
       const evaluate = code => window.webContents.executeJavaScript(`(async () => (${code}))()`)
@@ -31,7 +32,7 @@ app.once('browser-window-created', (_event, window) => {
       }
       const waitState = (check, label) => waitFor(async () => check(await read()), label)
       const frames = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
-      const formsReady = () => waitFor(() => evaluate('!!document.querySelector("[data-settings-general]") && !!document.querySelector("[data-ai-config]") && !!document.querySelector("[data-settings-mailbox-form]")'), 'theme Settings forms')
+      const formsReady = () => waitFor(() => evaluate('!!document.querySelector("[data-settings-general]") && !!document.querySelector("[data-ai-connection]") && !!document.querySelector("[data-settings-mailbox-form]")'), 'theme Settings forms')
       const field = async (selector, value, type) => {
         await evaluate(`(() => {
           const input = document.querySelector(${JSON.stringify(selector)});
@@ -45,10 +46,13 @@ app.once('browser-window-created', (_event, window) => {
         await frames(); mkdirSync(resolve(__dirname, '../.cache'), { recursive: true })
         writeFileSync(resolve(__dirname, '../.cache', name), (await window.capturePage()).toPNG())
       }
+      // Match the persisted-preference fixture used by the full smoke suite.
+      // Defaults/first-write normalization are covered by settings unit tests.
+      assert.equal((await data('settings', 'savePreferences', {})).ok, true)
       await call('navigate', 'app://settings'); await formsReady()
       await require('./theme-smoke.cjs')({ window, call, read, active, evaluate, waitFor, waitState,
         views: () => require('./native-views.cjs').views(window), origin, field,
-        submit: index => evaluate(`document.querySelectorAll('.settings-page form:not([data-audit-filters])')[${index}].requestSubmit()`), formsReady, capture, data })
+        submit: index => evaluate(`document.querySelectorAll('.settings-page form')[${index}].requestSubmit()`), formsReady, capture, data })
       await data('settings', 'savePreferences', { language: 'zh-CN', theme: 'dark', mailbox: { provider: 'custom', url: 'https://example.invalid/mail' } })
       const status = (await data('secrets', 'hasProviderKey', { provider: 'openai' })).value
       if (status.available) await data('secrets', 'saveProviderKey', { provider: 'openai', apiKey: 'smoke-key-restart' })
@@ -57,10 +61,10 @@ app.once('browser-window-created', (_event, window) => {
         // macOS keeps the app alive after its final window closes; activation recreates it.
         const recreated = new Promise(resolve => app.once('browser-window-created', (_event, next) => resolve(next)))
         window.destroy()
-        assert.equal(nativeTheme.listenerCount('updated'), listeners - 1, 'Disposed window releases theme listener')
+        assert.equal(nativeTheme.listenerCount('updated'), listeners - 2, 'Disposed window releases browser and Banner theme listeners')
         app.emit('activate')
         const next = await recreated
-        assert.equal(next.getBackgroundColor().toLowerCase(), '#18181b', 'Recreated native window starts dark')
+        assert.equal(next.getBackgroundColor().toLowerCase(), '#141618', 'Recreated native window starts dark')
         await new Promise(resolve => next.webContents.once('did-finish-load', resolve))
         await waitFor(() => next.webContents.executeJavaScript("document.documentElement.dataset.theme === 'dark'"), 'recreated renderer dark')
       }

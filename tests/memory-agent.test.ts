@@ -44,8 +44,7 @@ test('ordinary chat only loads Core, refreshes it every admitted turn, and never
   await core.write('CORE.md', 'Core version two', initial.revision); expected = 'Core version two'
   const second = tasks.start(1, start('Hello again', first.sessionId), () => {}); await wait(tasks, second.runId)
   assert.equal(requests, 2)
-  const names = f.backend.toolAudit.list().filter(r => r.phase === 'START').map(r => r.tool_name)
-  assert.deepEqual(names, ['memory.read', 'memory.read'])
+
   assert.equal(f.database.connection.prepare('SELECT count(*) n FROM chat_memory_progress').get()?.n, 0)
 })
 
@@ -65,19 +64,18 @@ test('the sole Agent handles explicit and proactive Memory decisions through sou
   for (const path of ['decision-1.md', 'decision-2.md']) assert.equal((await f.workspace.spaces.memory.files.read(path)).content, 'Supported durable preference.')
   const protectedState = f.backend.chats.protectedState(first.sessionId).join('\n')
   assert(protectedState.includes('decision-2.md')); assert(!protectedState.includes('Supported durable preference.'))
-  assert.equal(f.backend.toolAudit.list().filter(r => r.tool_name === 'memory.write' && r.status === 'SUCCESS').length, 2)
 })
 
-test('different Agent Sessions resolve a deterministic CAS conflict by rereading and merging outside the lock', async t => {
-  const f = await firstPartyFixture(t), bothRead = gate()
+test('a UI Memory edit causes a deterministic CAS conflict which the single Agent reconciles outside the lock', async t => {
+  const f = await firstPartyFixture(t)
   await f.workspace.spaces.memory.files.write('shared.md', 'Original decision', null)
-  let readers = 0, conflicts = 0, ordinal = 0
+  let conflicts = 0, ordinal = 0
   const tasks = setup(f, () => {
     const addition = `Decision ${++ordinal}`; let step = 0
     return discoveringModel({ complete: noTask, async *stream(input) {
       if (step === 0) { step++; yield* call('read', 'memory.read', { path: 'shared.md' }); return }
       if (step === 1) {
-        const old = result(input); if (++readers === 2) bothRead.release(); await bothRead.ready
+        const old = result(input); await f.workspace.spaces.memory.files.write('shared.md', 'Original decision\nUI decision', old.revision)
         step++; yield* call('write', 'memory.write', { path: 'shared.md', content: `${old.content}\n${addition}`, expectedRevision: old.revision }); return
       }
       if (step === 2 && result(input).error === 'TOOL_CONFLICT') { conflicts++; step++; yield* call('reread', 'memory.read', { path: 'shared.md' }); return }
@@ -85,11 +83,11 @@ test('different Agent Sessions resolve a deterministic CAS conflict by rereading
       assert(result(input).revision); yield* answer()
     } })
   }); t.after(() => tasks.dispose())
-  const a = tasks.start(1, start('Remember decision A'), () => {}), b = tasks.start(1, start('Remember decision B'), () => {})
-  await Promise.all([wait(tasks, a.runId), wait(tasks, b.runId)])
+  const a = tasks.start(1, start('Remember decision A'), () => {})
+  await wait(tasks, a.runId)
   assert.equal(conflicts, 1)
   const saved = await f.workspace.spaces.memory.files.read('shared.md')
-  for (const text of ['Original decision', 'Decision 1', 'Decision 2']) assert(saved.content.includes(text))
+  for (const text of ['Original decision', 'Decision 1', 'UI decision']) assert(saved.content.includes(text))
 })
 
 test('FIFO skips a cancelled queued turn without letting its successor overtake; capabilities wait too', async t => {
@@ -124,7 +122,7 @@ test('terminal persistence failure holds the next turn and retries records witho
   assert.equal(requests, 2); assert.equal(f.backend.chats.getRun(first.runId).state, 'failed')
 })
 
-for (const failure of ['audit', 'lost-response', 'stop'] as const) test(`Memory ${failure} retains uncertain state and never retries the write`, async t => {
+for (const failure of ['lost-response', 'stop'] as const) test(`Memory ${failure} retains uncertain state and never retries the write`, async t => {
   const f = await firstPartyFixture(t)
   let writes = 0, step = 0
   const open = f.mcp.openAgentRun.bind(f.mcp), blocked = gate(), entered = gate()
@@ -133,7 +131,6 @@ for (const failure of ['audit', 'lost-response', 'stop'] as const) test(`Memory 
     tools.call = async (name, input, callSignal) => {
       if (name !== 'memory.write') return original(name, input, callSignal)
       writes++
-      if (failure === 'audit') f.flag('fail-audit-finish')
       const output = await original(name, input, callSignal)
       if (failure === 'lost-response') throw new Error('Response lost after commit')
       if (failure === 'stop') { entered.release(); await blocked.ready }

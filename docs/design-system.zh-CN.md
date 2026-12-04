@@ -14,7 +14,7 @@
 | 参考示例及其展示样式 | [展示库 HTML](components/job-browser-component-library-8px.html) 和 [component-library.css](../src/shared/ui/component-library.css) |
 | 生成资源 | [Tokens CSS](../src/shared/ui/design-tokens.css)、[原生颜色](../src/shared/ui/theme-colors.ts)、[原生尺寸](../src/shared/ui/geometry.ts)、[原生箭头样式](../src/shared/ui/history-indicator-styles.ts)、[原生导航提示样式](../src/shared/ui/navigation-tooltip-styles.ts)、[独立参考 CSS](components/job-browser-component-library-8px.css) |
 
-[Renderer 入口](../src/renderer/main.tsx)导入 `components.css`，后者导入生成的 Tokens。展示库加载独立参考 CSS，并提供该 CSS、Tokens CSS 和 Tokens JSON 的下载。将 HTML 与独立 CSS 保存在同一目录即可离线查看，无需构建或外部字体。Tokens JSON 是 CSS 值的扁平映射，不是 DTCG 格式。
+[Renderer 入口](../src/renderer/main.tsx)导入 `components.css`，后者导入生成的 Tokens。展示库加载独立参考 CSS，并提供该 CSS、Tokens CSS 和 Tokens JSON 的下载。将 HTML 与独立 CSS 保存在同一目录即可离线查看，无需构建或外部字体。Tokens JSON 是 CSS 值的扁平映射，不是 DTCG 格式。 初始化共享样式位于 [setup.css](../src/shared/ui/setup.css)。StageProgress 可选支持返回先前步骤。
 
 展示库保留十个分类：Foundations、Buttons、Forms、Navigation、Badges & chips、Cards、Job components、Feedback、Overlays、Tables，包含间距标尺和尺寸示例。示例职位、操作及密钥说明都是参考内容，不证明应用已实现相关能力。
 
@@ -26,7 +26,7 @@
 
 | 已实现组件 | 支持用途 | 实现 |
 | --- | --- | --- |
-| `Button`、`ActionRow`、`IconButton` | 操作、图标与浏览器标签变体；调用方提供名称和处理函数 | [Button.tsx](../src/shared/ui/Button.tsx) |
+| `Button`、`ActionRow`、`IconButton` | 操作、图标与浏览器标签变体、中性按下选中态和起始/末端操作对齐；调用方提供名称和处理函数 | [Button.tsx](../src/shared/ui/Button.tsx) |
 | `CopyButton` | 异步复制并防止重复提交；成功后原按钮禁用并切换为传入的已复制文案，以礼貌实时反馈播报；失败仍可重试 | [CopyButton.tsx](../src/shared/ui/CopyButton.tsx) |
 | `TextArea` | 多行模型 ID、聊天输入和个人简介；最小高度使用 96px Token，支持缩放/焦点/禁用/错误状态 | [TextArea.tsx](../src/shared/ui/TextArea.tsx) |
 | `Checkbox` | 原生键盘/焦点/禁用行为、关联可换行标签、40px 最小点击区及 16px 勾选控件，用于独立忽略控件 | [Checkbox.tsx](../src/shared/ui/Checkbox.tsx) |
@@ -38,13 +38,14 @@
 | `Sidebar`, `NavigationGroup`, `NavigationItem` | 图标栏、无障碍导航分组及带定位标题提示和当前页面状态的命名按钮 | [Sidebar.tsx](../src/shared/ui/Sidebar.tsx) |
 | `Icon`, `IconBox` | SVG 图形与中性/主要语义图标容器 | [Icon.tsx](../src/shared/ui/Icon.tsx) |
 | `FeatureCard` | 带图标、标题和描述的功能入口 | [FeatureCard.tsx](../src/shared/ui/FeatureCard.tsx) |
+| `LanguageBackground`, `SegmentedControl` | 初始化和 Settings 共用的语言/背景分组；带标签、按下状态及原生键盘操作。分段控件遵循参考：外层高 40px、按钮高 32px、内边距及间隔取 `--space-1` 的一半、圆角 8px，并使用 quiet/selected 语义颜色。 | [LanguageBackground.tsx](../src/shared/ui/LanguageBackground.tsx) |
 | `FormField`, `Select` | 关联标签、帮助/错误及原生选择 | [Form.tsx](../src/shared/ui/Form.tsx) |
 | `SectionCard` | 带标题的可折叠内容面板 | [Form.tsx](../src/shared/ui/Form.tsx) |
 | `StatusMessage` | 中性、信息、成功及错误反馈 | [Form.tsx](../src/shared/ui/Form.tsx) |
 | `Dialog` | 原生模态焦点约束、可选正文；页面管理操作及取消 | [Dialog.tsx](../src/shared/ui/Dialog.tsx) |
 | `DataTable`、`Badge`、`DetailsList` | 命名滚动区、列标题、元数据列表及带文字的中性/成功/错误徽章 | [DataTable.tsx](../src/shared/ui/DataTable.tsx) |
 | `PlaceholderPage` | 明确的待实现布局，操作由页面提供 | [PlaceholderPage.tsx](../src/shared/ui/PlaceholderPage.tsx) |
-| `StageProgress` / `DocumentPreview` | 带当前步骤语义的业务阶段列表；隔离来源且禁脚本的 iframe，共享高度 640px，由 Main 阻止导航 | [StageProgress.tsx](../src/shared/ui/StageProgress.tsx)、[DocumentPreview.tsx](../src/shared/ui/DocumentPreview.tsx) |
+| `StageProgress` / `DocumentPreview` | 带当前步骤语义、可选返回操作的业务阶段列表；WizardCard/ChoiceCard/QuietPanel/Radio 提供共享初始化表面（含虚线 PDF 面板）和选择控件（[Setup.tsx](../src/shared/ui/Setup.tsx)）；隔离来源且禁脚本的 iframe，共享高度 640px，由 Main 阻止导航 | [StageProgress.tsx](../src/shared/ui/StageProgress.tsx)、[DocumentPreview.tsx](../src/shared/ui/DocumentPreview.tsx) |
 
 - 缺少基础组件或变体时，先加入 `src/shared/ui/` 并从中央入口导出，再用于页面。仅存在展示示例的表单、徽章、职位卡片、反馈、对话框和表格，若未由现有基础组件表达，仍需中央 React 实现。
 - 通用外观、尺寸、视觉状态和无障碍默认行为归中央库。页面 CSS 可通过共享 Tokens 安排布局，不得复制控件样式、重写 `.ui-*` 选择器或通过内联样式绕过中央库。
@@ -77,35 +78,43 @@
 
 ## 四、语义色规则
 
-| 含义 | Token | 浅色 / 暗色 | 用途 |
+Designless V3 已落实到权威 Tokens 与共享组件外观。提供的 V3 HTML/CSS 是视觉参考，不是替换组件包：保留应用 DOM、业务文案/数据、流程、页面组合、断点、列数、间距与字号。参考中的单列展示和演示交互不决定应用布局或行为。现有图库保留十个分类及控件。
+
+| 表面 / 含义 | Token | 浅色 / 暗色 | 用途 |
 | --- | --- | --- | --- |
-| 操作 / 信息 | `--primary`, `--info` | `#2563eb` / `#60a5fa` | 主要操作、当前导航、信息状态 |
-| 成功 | `--success` | `#16a34a` / `#4ade80` | 操作完成、产物就绪、获得 Offer |
-| 警告 | `--warning` | `#d97706` / `#fbbf24` | 需要审核或注意 |
-| 错误 / 破坏性操作 | `--danger` | `#dc2626` / `#f87171` | 操作失败、字段无效、破坏性操作 |
+| 应用 / 导航栏 | `--app`, `--rail` | `#E8EAED` / `#101113`；`#E1E4E8` / `#191B1E` | 银石墨灰 / 中性黑外壳 |
+| 页面 / 组件 | `--bg`, `--surface` | `#F6F7F9` / `#141618`；`#FFFFFF` / `#24272C` | 不透明中性层级 |
+| 控件 / 选中 | `--quiet`, `--selected` | `#E8EAEE` / `#353A40`；`#E1E5EB` / `#24272B` | 中性控件与选中状态 |
+| 操作 | `--primary`, `--primary-hover` | 两种主题均为 `#0066FF` | 主要操作、当前阶段和焦点轮廓；图标导航栏选中项使用 `--rail-active`（`rgba(0,102,255,.2)`，80% 透明度）及 `--on-rail-active` 图标（亮色 `#174A8B` / 暗色 `#A8CCFF`） |
+| 成功 | `--success` | `#186541` / `#7EDCAA` | 操作完成或产物就绪 |
+| 警告 | `--warning` | `#815000` / `#FFD08A` | 需要审核或注意 |
+| 错误 / 破坏性操作 | `--danger` | `#A52E34` / `#FF9D98` | 操作失败、字段无效或破坏性操作 |
 
-使用对应背景与边框 Tokens，每个任务优先保留一个明确主要操作。Saved/Closed 保持中性，Applied/Interview 使用信息样式。流程阶段本身不自动成为警告或错误；同时提供文字或图标，避免只通过颜色表达含义。[参考展示库](components/job-browser-component-library-8px.html)展示当前语义映射；若应用页面仍为占位，其使用这些语义的业务流程仍属规划。
+语义色克制用于带真实标签的小面积文字/图标。状态背景保持中性；破坏性按钮保留克制的 danger 背景。Saved/Closed 保持中性，Applied/Interview 使用信息样式。阶段本身不自动成为警告/错误。`--info` 与普通链接使用可读前景色；暗色表面上的品牌蓝不满足普通文字对比度，不能用作普通文字色。链接保留下划线。主蓝色控件使用 `--on-primary`（两种主题均为白色）；半透明蓝色导航选中项使用 `--on-rail-active`。普通文字目标 ≥4.5:1；必要的非文字状态区别目标 ≥3:1。静态检查覆盖选定色对，不代表所有叠加状态。
 
-主题只能修改背景、前景、边框、图标、焦点及阴影颜色。组件结构、尺寸、间距、排版、圆角、边框粗细、阴影偏移/模糊、过渡与行为共用。生成器拒绝非颜色的暗色覆盖和阴影尺寸变化。`--on-primary` 是主要按钮前景色，不得用 `--surface` 代替。展示库专用颜色也使用权威 Tokens。
+`--line`/`--line-hover` 为透明色，在保留现有边框盒尺寸的同时移除装饰边框。功能性分隔使用 `--muted-line`，新增卡片轮廓使用 `--field-edge`，保留无效字段边缘和键盘焦点轮廓。区块标题不加分隔线。阴影**仅增强组件边界辨识度**：外层卡片/输入容器使用静态 `--shadow`，浮层、提示和 Banner 使用 `--shadow-dialog`；嵌套卡片不额外添加阴影。悬停、焦点、选中、成功和进度均不新增或改变阴影。字段/地址栏聚焦时仅使用贴合控件的一圈 2px 轮廓，保留的 1px 边框变为透明；无效字段聚焦时使用 danger 轮廓，失焦后恢复 danger 边框。不叠加彩色边框和独立焦点圈。按钮/导航保留可见键盘焦点，不使用光晕。避免泛蓝应用表面、玻璃模糊、渐变、装饰编号、emoji 点缀、彩色左边条和过大阴影；保留功能图标与语义标签。
 
-生成 CSS 支持 `data-theme="light"` / `data-theme="dark"`；未指定属性时跟随 `prefers-color-scheme`。离线展示库随系统切换，不增加控件或脚本；十六进制说明文字记录浅色色板，色块填充跟随当前主题。需要检查指定配色时，在浏览器开发工具中设置根节点属性。应用选择与同步归属[当前架构](architecture.zh-CN.md#三展示与交互)。
+主题仅修改颜色；结构、尺寸、间距、排版、圆角、边框粗细、阴影偏移/模糊、过渡与行为共用。生成器拒绝非颜色的暗色覆盖和阴影尺寸变化。图库专用颜色也使用权威 Tokens。
+
+生成 CSS 支持 `data-theme="light"` / `data-theme="dark"`；未指定属性时跟随 `prefers-color-scheme`。离线图库随系统切换，不增加控件或脚本；十六进制说明记录浅色色板，填充随主题变化。在开发工具中设置根节点属性可检查任一主题。应用选择与同步归属[当前架构](architecture.zh-CN.md#三展示与交互)。
 
 ## 五、交互与无障碍
 
 以下是 UI 新增和修改的要求，不代表已获得完整无障碍认证：
 
-- 侧栏不显示品牌头部或文字标签，Ask AI 位于首位，其后依次为管理（个人资料、定制简历、智能笔记）、求职（新增工作、申请记录、收件箱）、工具（浏览器）和固定在底部的设置。分区之间用居中的 24px 短横线分隔，颜色和线宽分别使用 `--line` 与 `--border-width`；横线仅作装饰，分组保留翻译后的无障碍名称。导航项的无障碍名称和提示都使用完整的翻译名称。鼠标悬停或键盘聚焦时，提示立即显示在图标右侧。鼠标移开、失去焦点或按 Escape 会关闭提示。[原生浮层](../src/platform/browser/navigationTooltip.ts)在浏览器和收件箱的网页内容上方显示同样的名称。使用 `aria-current="page"` 标记当前目标。中间分组滚动时，Settings 仍可访问。
+- 侧栏不显示品牌头部或文字标签，Ask AI 位于首位，其后依次为管理（个人资料、定制简历、智能笔记）、求职（新增工作、申请记录、收件箱）、工具（浏览器）和固定在底部的设置。分区之间用居中的 24px 短横线分隔，颜色和线宽分别使用 `--muted-line` 与 `--border-width`；横线仅作装饰，分组保留翻译后的无障碍名称。导航项的无障碍名称和提示都使用完整的翻译名称。鼠标悬停或键盘聚焦时，提示立即显示在图标右侧。鼠标移开、失去焦点或按 Escape 会关闭提示。[原生浮层](../src/platform/browser/navigationTooltip.ts)在浏览器和收件箱的网页内容上方显示同样的名称。使用 `aria-current="page"` 标记当前目标。中间分组滚动时，Settings 仍可访问。
 - 所有控件提供无障碍名称。`IconButton` 要求 `aria-label`，输入框需要关联标签或无障碍名称。`Icon` 默认是装饰图形，应由所属控件传达含义，或明确配置图形的无障碍语义。
 - 设置页外部 Agent 接入组合中央 SectionCard、DetailsList、Badge、Button、Dialog 和只读 TextArea。MCP 配置、连接结果和逐项 Skill 安装状态分开显示。Skill 安装/更新操作展示目录及已完成/待完成结果；文件夹不同时，确认弹窗列出冲突、默认聚焦取消，并明确无备份替换。其他 Agent 可打开内置 Skills 文件夹；MCP 替换仍采用独立的备份行为。MCP 重新连接会重写配置并验证新连接，Skills 重新连接会重新安装内置文件夹。MCP 和单项/全部 Skills 删除使用列出路径与受影响名称的确认对话框，初始焦点位于取消；结果分别显示已删除与待删除项，并明确提示宿主重新加载。路径可换行，忙碌时禁用操作，静态 Settings 图库展示这些控件。
 
 - 使用共享的 `ActionRow` 将相关按钮集中在区域右侧，换行后仍右对齐。同一行有状态提示时，将其放在按钮之前。
 - 每个 `SectionCard` 都有标题，标题栏支持键盘操作。折叠时保留单行标题和向右的箭头，上下内边距各为 16px。展开时箭头朝下，说明和内容恢复原有间距。相邻外层面板的垂直间距为 24px，嵌套面板之间为 16px。嵌套面板复用 `SectionCard`，各自独立展开和折叠，父面板关闭时保留子面板的内容和状态。校验时会展开包含无效字段的面板。
 - 个人资料使用普通标题分组。资料条目和导入预览卡片可包含事实卡片，卡片最多嵌套两层。条目、事实、职位地点和要求的新增按钮使用虚线边框，与同组折叠卡片等宽、等高、同圆角，垂直间距也一致。
-- 设置页各层级面板默认折叠，其他页面的内容面板默认展开。展开时使用 16px 圆角和 24px 内边距（窄屏为 16px）。包含嵌套卡片的面板在所有宽度下四周内边距均为 16px。设置页字段高 40px。页面 CSS 仅管理布局。成功反馈使用可读文字以及成功背景和边框。展示库设置示例复用共享面板样式。
+- 设置页各层级面板默认折叠，其他页面的内容面板默认展开。展开时使用 16px 圆角和 24px 内边距（窄屏为 16px）。包含嵌套卡片的面板在所有宽度下四周内边距均为 16px。设置页字段高 40px。页面 CSS 仅管理布局。成功反馈在中性表面使用语义文字。展示库设置示例复用共享面板样式。
+- [AI 连接表单](../src/app/ai/AIConnectionEditor.tsx)供 Onboarding 和 Settings 共用。依次展示 Endpoint、API 密钥和模型；折叠的高级卡片包含连接名称、预设、认证、手动模型、模型列表、上下文、输出和超时。主按钮处理发现与保存。Settings 在表单外管理连接。选择器与管理按钮之间留 16px，管理区与 Endpoint 之间留 24px。
 - 导入页用中央状态组件展示读取和解析进度。失败后提供整次解析重试。定制简历复用 Profile 的字段、经历卡片和编辑 Dialog。编辑区使用普通标题，Bullet 卡片只嵌套在经历卡片内。手工简历的日期和链接使用文本输入框，日期上限为 200 字符，表述允许留空。条目对话框保留输入的文字，随后通过“保存并重新编译 PDF”提交。
-- Profile 组合中央卡片、字段、忽略复选框、状态标记和对话框。基本信息和导入审核使用 `TextArea` 编辑可选个人简介（上限 2,000 字符），帮助文案说明 Agent 只能小修小补，Forms 图库包含示例。保存提交有效且未忽略内容；导入文本字段可以留空，格式错误在对应字段旁显示并聚焦。忽略父项排除子事实，部分导入保留已保存父项。[导入核对界面](../src/pages/profile/ImportReview.tsx)不按类型隐藏条目元数据字段；与手工编辑复用同一[事实字段](../src/app/profile-editor/ProfileFields.tsx)，仅含类别、内容和标签，不提供来源附件编辑框或详情行。窄屏标签换行，Forms 图库展示忽略状态。
-- Settings 审计查看器组合中央 `DataTable`、`Badge`、`DetailsList` 和 `Dialog` 正文。表格单元格的上下内边距各为 8px。共享数据表格的单元格只显示首行，过长内容以省略号截断。申请和审计查看器可点击整行打开详情，也可用键盘激活首列，关闭弹窗后焦点返回该单元格。审计成功和失败分别使用绿色和红色文字。表格在页面内横向滚动。元数据弹窗在视口内滚动。Tables 展示库包含审计参考。
-- Tailor Resume 使用中央字段、操作、StageProgress 和 DocumentPreview，分步展示资料复制、要点改写、校验、发布和输出。Agent Trace 使用紧接生成进度下方的独立中央 SectionCard，每次选择运行时默认折叠。展开后加载追踪并在生成期间轮询，折叠后停止轮询。详情复用 Ask 时间线样式。Feedback 图库展示进度与追踪控件，PDF 排版由输出模板管理。
+- Profile 组合中央卡片、字段、忽略复选框、状态标记和对话框。基本信息和导入审核使用 `TextArea` 编辑可选个人简介（上限 2,000 字符），帮助文案说明 Agent 只能小修小补，Forms 图库包含示例。保存提交有效且未忽略内容；导入文本字段可以留空，格式错误在对应字段旁显示并聚焦。忽略父项排除子事实。未确认 Review 可继续编辑；一次确认保存选中履历和快照并清理临时 Review，不显示草稿状态或增加冻结步骤。[导入核对界面](../src/pages/profile/ImportReview.tsx)不按类型隐藏条目元数据字段；与手工编辑复用同一[事实字段](../src/app/profile-editor/ProfileFields.tsx)，仅含类别、内容和标签，不提供来源附件编辑框或详情行。窄屏标签换行，Forms 图库展示忽略状态。
+- 数据表格复用中央 `DataTable`、`Badge`、`DetailsList` 和 `Dialog`。单元格上下内边距各 8px，只显示首行，过长内容省略。申请表格可点击整行打开详情，首列支持键盘激活，关闭后焦点返回。表格在页面内横向滚动，详情弹窗在视口内滚动。Tables 展示库保留通用参考。
+- Tailor Resume 使用中央字段、操作、StageProgress 和 DocumentPreview，分步展示资料复制、要点改写、校验、发布和输出。Agent Trace 使用紧接生成进度下方的独立中央 SectionCard，每次选择运行时默认折叠。Agent 关联后即显示卡片。展开后加载实时快照并流式接收文本和工具事件，轮询同步循环与请求诊断，折叠后停止订阅和轮询。详情复用 Ask 时间线样式。“复制诊断 JSON”读取最新生成状态、Artifact 输出元数据和 Agent 追踪，按钮显示复制成功，失败时可重试。Feedback 图库展示进度与追踪控件，PDF 排版由输出模板管理。
 - 保留原生键盘激活、禁用行为和可见焦点。裸 `TextInput` 必须位于提供可见焦点反馈的容器中，参见 [AddressBar](../src/pages/browser/AddressBar.tsx)；其自身描边按设计被移除。
 - Browser 的 Back/Forward、Alt 历史快捷键、右键拖动和触控板横向滑动仅操作网页历史；工作区导航保留浏览器状态及前进项。手势中内容和工具栏固定；中央 `historyIndicatorDocument` 组件在对应边缘的 64px 透明原生浮层中显示 48px 圆形箭头，边距为 8px。可用箭头使用 text/surface Token，达到触发距离后使用 primary/on-primary，不可用方向使用 muted/panel-solid；短距离或取消手势立即隐藏箭头，无位移或动画；成功的历史导航和刷新使用纯中性的 `--browser-transition-bg`（亮色和暗色均为 #303030）遮罩，目标帧就绪后直接显示。Browser 工作区/底层画布使用独立的 `--browser-canvas-bg`（亮色 #e5e5e5 / 暗色 #303030）。刷新位于 Forward 右侧，也出现在 Browser/Inbox 原生菜单；普通右键点击保留原生菜单，网页滚动优先。箭头和手势尺寸由现有尺寸/间距 Token 生成。新标签打开空白 Browser 工作区，标签名称使用浏览器标题。标签选择、键盘焦点和选中状态保持一致；键盘处理归 [TabStrip](../src/pages/browser/TabStrip.tsx)。通过适当文字/角色宣布错误，长文本保持可读，不隐藏完整含义。
 - Browser 在地址输入框右侧放置共享复制图标按钮。空白、加载中或加载失败的网页禁用“复制网页文本”。工具栏和原生右键菜单均在成功时于工具栏显示“已复制”，失败时显示错误提示。[Browser 控件](../src/pages/browser/BrowserControls.tsx)
@@ -118,7 +127,7 @@
 
 [对话基础组件](../src/shared/ui/Conversation.tsx)管理 ChatMessage、Collapsible、ActivityRow、SessionEntry、Drawer 和 ComposerSurface；[Markdown](../src/shared/ui/Markdown.tsx)渲染安全子集，HTML 转义、链接仅限 HTTP(S)，支持复制代码及代码/表格局部滚动。全部从中央入口导出，Feedback 图库包含静态对话参考。
 
-常驻应用图标栏保持 64px。会话列表使用 `--chat-sidebar-width`（256px），低于 960px 改为模态抽屉；内容列使用 `--chat-content-width`（768px）。Ask AI 不显示顶部栏或角色/模型消息卡片。用户消息使用浅色气泡，助手正文直接排版。底部输入区在发送/停止旁以同一行放置紧凑模型选择器，窄屏时收缩选择器；空会话居中显示介绍和输入区。ComposerSurface 聚焦时保持常态边框与阴影，内部文本框不显示聚焦轮廓或光晕；模型选择器与操作按钮保留各自的焦点提示。
+常驻应用图标栏保持 64px。会话列表使用 `--chat-sidebar-width`（256px），低于 960px 改为模态抽屉；内容列使用 `--chat-content-width`（768px）。Ask AI 不显示顶部栏或角色/模型消息卡片。用户消息使用中性气泡，圆角依次为 16px / 16px / 0 / 16px；助手正文直接排版。输入容器圆角为 8px。底部输入区在发送/停止旁以同一行放置紧凑模型选择器，窄屏时收缩选择器；空会话居中显示介绍和输入区。ComposerSurface 聚焦时保持中性边界与静态边界阴影，内部文本框不显示聚焦轮廓或光晕；模型选择器与操作按钮保留各自的焦点提示。
 
 返回的推理正文与摘要分别标注，展示来源/状态/耗时并支持全文复制；加密块明确标记没有可读文本。推理在流式期间展开，完成后折叠，尊重用户手动选择。未返回推理时显示处理中。工具行保留简短摘要，详情默认折叠，包含调用 ID/名称、状态、耗时、脱敏后的完整参数/结果及固定错误码。共享 CodeBlock 支持复制、JSON 局部滚动及推理文本换行；写入结果不确定时明确要求核对当前状态。停止后保留已完成写入；删除要求会话空闲并确认，尝试过写入的 Run 不提供自动重试。
 
@@ -126,7 +135,7 @@ Enter 发送、Shift+Enter 换行，输入法组合期间不发送。运行中�
 
 [会话操作](../src/pages/ai/SessionSidebar.tsx)顺序为重命名 → 复制调试 JSON → 删除。复制复用中央 Dialog/Button/CopyButton/StatusMessage，展示完整敏感数据警告，初始聚焦取消，并提供复制 JSON；不加复选框或展示 Token。打开、取消及 Escape 不复制。每次确认固定目标 Session（包括运行中的 Session），阻止重复提交；成功后保留弹窗，原 CopyButton 切换为“已复制到剪贴板”并保持禁用，关闭弹窗后才可重新确认复制；会话列表下方不显示成功提示。失败保留错误/重试弹窗。Overlays 画廊包含警告示例；完整数据留在 Main。
 
-沿用 StatusMessage 展示 Pending、同步上下文压缩及工具搜索/激活。Memory 读写使用普通工具时间线行，不显示后台 Memory 状态或重试操作。仅有 Run 运行时 Session 才繁忙。设置中的上下文和输出上限供 Ask 使用。不提供 Ask Memory 模式开关或 Memory 控制台。
+现有 StatusMessage 显示 Pending、上下文压缩与人工等待，历史搜索/激活记录继续展示。[全局 Human Ask 弹窗](../src/app/components/HumanAskDialog.tsx)组合 Dialog（内部共用 ActionRow）、Radio、TextArea、FormField、Button：可选单选、始终有自由文本、可清除选择、显式取消、无回答时禁用提交。所有工作区页面可用；Main 临时隐藏原生 Browser/Inbox 视图，不重置导航。Memory 使用普通工具行；Session 仅在 Run 运行时忙碌。模型上下文/输出控件继续可用，不增加 Memory 模式开关或控制台。
 
 [工具详情](../src/app/components/AgentTimelineItem.tsx)组合现有 DetailsList 和 Collapsible，显示 Chat Run ID/最终状态、Guard 调用/派发/拦截计数、已确认操作及本地化停止原因。可选告警/恢复和下一步行说明策略切换，不改变工具成功状态。执行前拒绝标为“未执行”，成功及不确定结果保留各自状态。Feedback 图库包含这些区别，Token 和几何保持不变。
 
@@ -166,10 +175,9 @@ npm run quality
 | [侧栏 smoke](../scripts/sidebar-smoke.cjs) | 全部目标、当前状态、键盘激活、固定图标栏宽度、提示位置及关闭行为、原生视图不遮挡导航 | 不证明全部辅助技术行为 |
 | [AI smoke](../scripts/ai-smoke.cjs) | Provider endpoint/超时表单、复用中央控件的模型检测/选择、真实 SSE/IPC、取消及 320/640/1200px 溢出检查 | 本地服务不证明第三方服务商行为 |
 | [Ask AI smoke](../scripts/ask-ai-runtime-smoke.cjs) | 流式活动、并发会话、定向停止、草稿/滚动恢复、双语主题的 320/640/1200px 布局及强制结束进程后的恢复 | 本地样本，不证明真实 Provider 或屏幕阅读器兼容性 |
-| [审计查看器 smoke](../scripts/audit-viewer-smoke.cjs) | 筛选、分页、元数据弹窗、键盘关闭、320/640/1200px 页面无溢出及只读/错误/加载状态 | 不认证读屏或并发写入时跨页快照一致性 |
-| [个人资料 smoke](../scripts/profile-smoke.cjs) | 手动条目/事实、构建后的 PDF Worker/SSE、显式保存/忽略、分批保存、重载/分页、320/640/1200px 双语浅/暗布局及离开保护 | 使用生成 PDF/本地 AI 样本，不认证第三方 Provider、任意 PDF 排版或读屏器 |
+| [个人资料 smoke](../scripts/profile-smoke.cjs) | 手动条目/事实、构建后的 PDF Worker/SSE、一次确认/快照、忽略、重载/分页、320/640/1200px 双语浅/暗布局及离开保护 | 使用生成 PDF/本地 AI 样本，不认证第三方 Provider、任意 PDF 排版或读屏器 |
 | [Settings smoke](../scripts/settings-smoke.cjs) | 默认折叠、键盘操作、嵌套面板、草稿保留、真实表单、标签、40px 控件、16px 面板、320/640/1200px 布局、语言、校验和密钥生命周期 | 不证明读屏行为或服务商访问能力 |
-| [主题 smoke](../scripts/theme-smoke.cjs)及[重启 smoke](../scripts/settings-restart-smoke.cjs) | 草稿/保存/失败/放弃、模拟原生外观变化、导航/原生边界不变、320/640/1200px 的 Settings 与 Ask AI 尺寸、展示库全部元素尺寸和持久化暗色启动 | 不自动操作真实系统设置，不认证全部视觉状态，也不证明启动每一帧均无闪屏 |
+| [主题 smoke](../scripts/theme-smoke.cjs)及[重启 smoke](../scripts/settings-restart-smoke.cjs) | 草稿/保存/失败/放弃、模拟原生外观变化、导航/原生边界不变、320/640/1200px 的 Settings 与 Ask AI 尺寸、展示库全部元素尺寸和持久化暗色启动 | 独立主题测试使用持久化配置；不覆盖首次写入的脏状态归一化、真实系统设置、全部视觉状态或无闪屏启动 |
 
 原生边界通过[浏览器契约](../src/shared/browser.ts)使用[生成尺寸](../src/shared/ui/geometry.ts)，不得分别修改 CSS 与 Main 的工具栏高度。[构建配置](../electron.vite.config.ts)选择 Renderer 入口，脚本和命令以 [package.json](../package.json) 为准。
 

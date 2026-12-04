@@ -3,13 +3,30 @@ const { mkdtempSync, realpathSync, mkdirSync, readFileSync, writeFileSync, rmSyn
 const { resolve, join } = require('node:path')
 const { tmpdir } = require('node:os')
 const { spawnSync } = require('node:child_process')
+const { runTestProcess } = require('./test-process.cjs')
 const { createHash } = require('node:crypto')
+const { initializeElectron } = require('./install-electron.cjs')
 const root = resolve(__dirname, '..')
 function run(command, args, options = {}) {
-  const result = spawnSync(command, args, { encoding: 'utf8', timeout: 300000, ...options })
+  return checked(runTestProcess(command, args, { stdio: 'pipe', encoding: 'utf8', ...options }), command, args)
+}
+function checked(result, command, args) {
   assert.equal(result.error, undefined, result.error?.message)
   assert.equal(result.status, 0, `${command} ${args.join(' ')}\n${result.stdout || ''}\n${result.stderr || ''}`)
   return result.stdout || ''
+}
+function install(tarball, cwd, env) {
+  const command = process.platform === 'win32' ? 'npm.cmd' : 'npm', args = ['install', '--no-audit', '--no-fund', tarball]
+  // Network/dependency setup has a separate budget from runtime assertions.
+  checked(spawnSync(command, args, { cwd, env, stdio: 'inherit', timeout: 300000, killSignal: 'SIGKILL' }), command, args)
+}
+function prepareModelFixture(directory) {
+  const fixture = join(directory, 'model-ui-smoke.cjs')
+  cpSync(join(root, 'scripts/model-runtime-smoke.cjs'), fixture)
+  for (const name of ['open-section-cards.cjs', 'complete-onboarding.cjs']) {
+    cpSync(join(root, 'scripts', name), join(directory, name))
+  }
+  return fixture
 }
 async function main() {
   const artifact = join(root, 'dist/npm-artifacts/manifest.json')
@@ -23,12 +40,12 @@ async function main() {
     const sourceLock = require('../package-lock.json')
     const allowScripts = Object.fromEntries(['onnxruntime-node', 'protobufjs'].map(name => [name + '@' + sourceLock.packages['node_modules/' + name].version, true]))
     writeFileSync(join(scratch, 'package.json'), JSON.stringify({ name: 'jab-clean-install', private: true, allowScripts }))
-    run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund', tarball], { cwd: scratch, env, stdio: 'inherit' })
+    install(tarball, scratch, env)
     const installed = join(scratch, 'node_modules/@stark-lin/jab'), cli = join(installed, 'bin/jab.cjs')
     const pkg = JSON.parse(readFileSync(join(installed, 'package.json')))
     assert.equal(pkg.version, report.version); assert.equal(pkg.jab.gitSha, report.sha)
     assert.equal(run(process.execPath, [cli, '--version'], { cwd: tmpdir(), env }).trim(), report.version)
-    const missing = spawnSync(process.execPath, [cli, 'mcp'], { cwd: scratch, encoding: 'utf8', env: { ...env, JOB_BROWSER_USER_DATA: '' } })
+    const missing = spawnSync(process.execPath, [cli, 'mcp'], { cwd: scratch, encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', env: { ...env, JOB_BROWSER_USER_DATA: '' } })
     assert.equal(missing.status, 1); assert.equal(missing.stdout, '')
     delete env.ELECTRON_SKIP_BINARY_DOWNLOAD
     const protocol = join(scratch, 'mcp-smoke.cjs')
@@ -37,9 +54,13 @@ const assert=require('node:assert/strict');const {randomUUID}=require('node:cryp
 const {createRequire}=require('node:module');const local=createRequire(${JSON.stringify(join(installed, 'package.json'))});
 const {Client}=local('@modelcontextprotocol/client');const {StdioClientTransport}=local('@modelcontextprotocol/client/stdio');
 const client=new Client({name:'npm-cli-smoke',version:'1'});
+const {spawn}=require('node:child_process');const {existsSync}=require('node:fs');const {join}=require('node:path');
+const main=spawn(process.execPath,[${JSON.stringify(cli)},'--data-dir',process.argv[2]],{stdio:'ignore'});
 (async()=>{const transport=new StdioClientTransport({command:process.execPath,args:[${JSON.stringify(cli)},'mcp','--data-dir',process.argv[2]],stderr:'pipe'});
-try{await client.connect(transport);const tools=await client.listTools();assert(tools.tools.some(t=>t.name==='knowledge.retrieve'));assert(!tools.tools.some(t=>t.name.startsWith('memory.')));
-const call=async(name,input)=>{const r=await client.callTool({name,arguments:input},{timeout:180000});assert(!r.isError,JSON.stringify(r));return r.structuredContent};
+try{const deadline=Date.now()+30000;while(!existsSync(join(process.argv[2],'run-runtime','control.json'))){if(Date.now()>deadline)throw Error('Main admission unavailable');await new Promise(r=>setTimeout(r,25));}
+await client.connect(transport);const tools=await client.listTools();assert(tools.tools.some(t=>t.name==='knowledge.retrieve'));assert(tools.tools.some(t=>t.name==='memory.write'));assert(tools.tools.some(t=>t.name==='human.ask'));assert(!tools.tools.some(t=>t.name==='knowledge.write'));
+const begun=await client.callTool({name:'run.begin',arguments:{}});assert(!begun.isError);const executionRunId=begun.structuredContent.runId;
+const call=async(name,input)=>{const r=await client.callTool({name,arguments:{...input,executionRunId}},{timeout:30000});assert(!r.isError,JSON.stringify(r));return r.structuredContent};
 const result=await call('knowledge.retrieve',{query:'SQLite'});assert(result);
 const job=await call('job.import',{requestId:randomUUID(),details:{title:'TypeScript Engineer',companyNameRaw:'npm fixture',description:'Build reliable TypeScript services.'}});
 const profile=await call('profile.create',{requestId:randomUUID(),details:{name:'npm PDF fixture'}});
@@ -50,18 +71,18 @@ const page=await call('resume.list_bullets',{runId});
 assert.equal(page.items[0].factIds[0],fact.id);
 await call('resume.rewrite_bullet',{runId,bulletId:page.items[0].bulletId,text:'Built TypeScript services and automated tests.',requestId:randomUUID()});
 const {artifact}=await call('resume.publish',{runId});const built=await call('artifact.build',{artifactId:artifact.id});assert.equal(built.output.status,'READY');
-console.log('Pure Node jab mcp verified Main-initialized storage, public tools without Memory, and real PDF output without protocol stdout contamination.');
-}finally{await client.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+console.log('Pure Node jab mcp verified Main-initialized storage, read-only Knowledge, shared Memory, Human Ask and real PDF output without protocol stdout contamination.');
+}finally{await client.close();main.kill('SIGTERM');await new Promise(resolve=>{const timer=setTimeout(()=>{main.kill('SIGKILL');resolve()},10000);main.once('close',()=>{clearTimeout(timer);resolve()})})}})().catch(e=>{console.error(e);process.exitCode=1});
 `)
     const data = join(scratch, 'user-data')
     mkdirSync(data)
     writeFileSync(join(data, 'database.sqlite'), '')
-    const recovery = spawnSync(process.execPath, [cli, 'mcp', '--data-dir', data], { cwd: tmpdir(), env, encoding: 'utf8', timeout: 15000 })
+    const recovery = spawnSync(process.execPath, [cli, 'mcp', '--data-dir', data], { cwd: tmpdir(), env, encoding: 'utf8', timeout: 15000, killSignal: 'SIGKILL' })
     assert.equal(recovery.status, 1); assert.equal(recovery.stdout, ''); assert(recovery.stderr.includes('KNOWLEDGE_RECOVERY_REQUIRED_START_JAB'))
     // The tarball is genuinely installed outside the repository. Initialize Electron through
     // its official runtime module; no dependency or binary is copied from the checkout.
     delete env.ELECTRON_SKIP_BINARY_DOWNLOAD
-    run(process.execPath, ['-e', "require('electron')"], { cwd: installed, env, stdio: 'inherit' })
+    await initializeElectron(installed, env)
     const doctor = JSON.parse(run(process.execPath, [cli, 'doctor'], { cwd: tmpdir(), env }))
     assert(doctor.electron.executable.startsWith(scratch)); assert(doctor.mcp)
     for (const [name, version] of Object.entries(pkg.dependencies)) {
@@ -84,6 +105,7 @@ const assert=require('node:assert/strict');
 const timeout=setTimeout(()=>app.exit(1),45000);
 app.on('browser-window-created',(_event,window)=>{window.webContents.once('did-finish-load',async()=>{try{
 const evaluate=code=>window.webContents.executeJavaScript(code);
+await require(${JSON.stringify(resolve(__dirname, 'complete-onboarding.cjs'))})(window);
 await evaluate("window.browser.navigate('app://settings')");
 const end=Date.now()+15000;while(!await evaluate('!!document.querySelector("[data-local-model]")')){if(Date.now()>end)throw Error('Model settings missing');await new Promise(r=>setTimeout(r,25));}
 const state=await evaluate('window.knowledge.modelStatus({})');assert.equal(state.value.state,'missing');
@@ -99,9 +121,7 @@ require(${JSON.stringify(join(installed, 'out/main/index.js'))});
     const modelSeed = process.env.JAB_NPM_MODEL_SEED || join(root, '.cache/models/multilingual-e5-small')
     let semantic = false, installedModelRecord
     if (existsSync(join(modelSeed, 'onnx/model_int8.onnx'))) {
-      const fixture = join(scratch, 'model-ui-smoke.cjs')
-      cpSync(join(root, 'scripts/model-runtime-smoke.cjs'), fixture)
-      cpSync(join(root, 'scripts/open-section-cards.cjs'), join(scratch, 'open-section-cards.cjs'))
+      const fixture = prepareModelFixture(scratch)
       mkdirSync(env.JAB_MODEL_STORE, { recursive: true })
       writeFileSync(join(env.JAB_MODEL_STORE, 'seed-preferences.json'), JSON.stringify({ autoImportSeed: false, seedInitializedRevisions: [] }))
       const modelData = join(scratch, 'model-ui-data'); mkdirSync(modelData)
@@ -116,10 +136,10 @@ require(${JSON.stringify(join(installed, 'out/main/index.js'))});
     run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['uninstall', '--no-audit', '--no-fund', '@stark-lin/jab'], { cwd: scratch, env, stdio: 'inherit' })
     assert.deepEqual(readFileSync(join(data, 'database.sqlite')), persisted)
     if (installedModelRecord) assert(existsSync(installedModelRecord), 'Uninstall must preserve installed model files')
-    run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund', tarball], { cwd: scratch, env, stdio: 'inherit' })
+    install(tarball, scratch, env)
     assert.equal(run(process.execPath, [cli, '--version'], { cwd: tmpdir(), env }).trim(), report.version)
     if (installedModelRecord) {
-      run(process.execPath, ['-e', "require('electron')"], { cwd: installed, env, stdio: 'inherit' })
+      await initializeElectron(installed, env)
       const reopened = JSON.parse(run(process.execPath, [cli, 'doctor'], { cwd: tmpdir(), env }))
       assert.equal(reopened.model.state, 'ready', 'Reinstall must detect and verify existing user model weights')
     }
@@ -129,5 +149,5 @@ require(${JSON.stringify(join(installed, 'out/main/index.js'))});
     console.log('Clean npm installation verified: GUI, preload, Pi Ask, model controls, keyword retrieval, MCP, HTML/PDF and reinstall persistence.')
   } finally { rmSync(scratch, { recursive: true, force: true }) }
 }
-module.exports = { main }
+module.exports = { main, prepareModelFixture, runSmokeCommand: run }
 if (require.main === module) void main().catch(error => { console.error(error); process.exitCode = 1 })

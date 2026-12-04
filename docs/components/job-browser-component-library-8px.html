@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Job Browser — Component Library · 8px Grid</title>
+<title>Job Browser — Designless V3 · Component Library</title>
 <link rel="stylesheet" href="job-browser-component-library-8px.css" />
 </head>
 <body>
@@ -53,9 +53,9 @@
         <div class="eyebrow">Job Browser</div>
         <h1>Component Library</h1>
         <div class="lead">
-          An 8px-grid interface system for Job Agent Browser.
-          All component spacing and major dimensions share one rhythm; blue is for actions,
-          green for success, amber for warnings and red for errors.
+          Designless V3 for Job Agent Browser: Silver Graphite / Neutral Black, fixed #0066FF.
+          Neutral surfaces and static shadows distinguish component boundaries.
+          Existing spacing, type, layout and interactions stay unchanged.
         </div>
         <div class="downloads" aria-label="Download design assets">
           <a class="btn" href="job-browser-component-library-8px.css" download>Download CSS</a>
@@ -74,10 +74,10 @@
           <div class="demo-label">Core colors</div>
           <div class="demo-stage">
             <div class="swatches">
-              <div class="swatch"><div class="swatch-chip" style="background:var(--bg)"></div><div class="swatch-name">Background</div><div class="swatch-value">#f7f7f5</div></div>
-              <div class="swatch"><div class="swatch-chip" style="background:var(--surface)"></div><div class="swatch-name">Surface</div><div class="swatch-value">#ffffff</div></div>
-              <div class="swatch"><div class="swatch-chip" style="background:var(--text)"></div><div class="swatch-name">Text</div><div class="swatch-value">#171717</div></div>
-              <div class="swatch"><div class="swatch-chip" style="background:var(--line)"></div><div class="swatch-name">Line</div><div class="swatch-value">#deded9</div></div>
+              <div class="swatch"><div class="swatch-chip" style="background:var(--bg)"></div><div class="swatch-name">Background</div><div class="swatch-value">#F6F7F9</div></div>
+              <div class="swatch"><div class="swatch-chip" style="background:var(--surface)"></div><div class="swatch-name">Surface</div><div class="swatch-value">#FFFFFF</div></div>
+              <div class="swatch"><div class="swatch-chip" style="background:var(--text)"></div><div class="swatch-name">Text</div><div class="swatch-value">#1B2028</div></div>
+              <div class="swatch"><div class="swatch-chip" style="background:var(--quiet)"></div><div class="swatch-name">Control</div><div class="swatch-value">#E8EAEE</div></div>
             </div>
           </div>
         </div>
@@ -86,10 +86,10 @@
           <div class="demo-label">Semantic colors</div>
           <div class="demo-stage">
             <div class="swatches">
-              <div class="swatch"><div class="swatch-chip" style="background:var(--primary)"></div><div class="swatch-name">Action · Blue</div><div class="swatch-value">#2563eb</div></div>
-              <div class="swatch"><div class="swatch-chip" style="background:var(--success)"></div><div class="swatch-name">Success · Green</div><div class="swatch-value">#16a34a</div></div>
-              <div class="swatch"><div class="swatch-chip" style="background:var(--warning)"></div><div class="swatch-name">Warning · Amber</div><div class="swatch-value">#d97706</div></div>
-              <div class="swatch"><div class="swatch-chip" style="background:var(--danger)"></div><div class="swatch-name">Error · Red</div><div class="swatch-value">#dc2626</div></div>
+              <div class="swatch"><div class="swatch-chip" style="background:var(--primary)"></div><div class="swatch-name">Action · Blue</div><div class="swatch-value">#0066FF</div></div>
+              <div class="swatch"><div class="swatch-chip" style="background:var(--success)"></div><div class="swatch-name">Success · Green</div><div class="swatch-value">#186541</div></div>
+              <div class="swatch"><div class="swatch-chip" style="background:var(--warning)"></div><div class="swatch-name">Warning · Amber</div><div class="swatch-value">#815000</div></div>
+              <div class="swatch"><div class="swatch-chip" style="background:var(--danger)"></div><div class="swatch-name">Error · Red</div><div class="swatch-value">#A52E34</div></div>
             </div>
           </div>
         </div>
@@ -192,13 +192,13 @@
               <span class="field-help">Status changes are recorded in activity.</span>
             </label>
             <label class="field">
-              <span class="field-label">API key</span>
-              <input class="control" type="password" value="sk-example-hidden" />
+              <span class="field-label">API Key</span>
+              <input class="control" type="password" placeholder="Optional" />
               <span class="field-help">Encrypt secrets using OS-backed storage; never display saved keys.</span>
             </label>
             <label class="field">
-              <span class="field-label">AI request timeout (seconds)</span>
-              <input class="control" type="number" min="1" max="3600" step="1" value="120" required />
+              <span class="field-label">AI Request Timeout</span>
+              <input class="control" type="number" min="1" max="3600" step="1" placeholder="300 seconds" />
               <span class="field-help">Whole seconds, 1–3600. Save to apply to new requests.</span>
             </label>
             <label class="field">
@@ -417,17 +417,19 @@
           </div>
         </div>
         <div class="demo">
+          <div class="demo-label">PDF selection — shared dashed panel</div>
+          <div class="demo-stage"><div class="ui-quiet-panel ui-quiet-panel--dashed"><p>PDF</p><button class="btn">Choose PDF</button></div></div>
           <div class="demo-label">Settings group — shared runtime reference</div>
           <div class="demo-stage settings-example">
             <details class="ui-section-card" aria-labelledby="settings-example-title">
-              <summary class="ui-section-heading"><h2 id="settings-example-title"><span class="ui-section-title">General</span><svg class="ui-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></h2></summary>
+              <summary class="ui-section-heading"><h2 id="settings-example-title"><span class="ui-section-title">Language &amp; background</span><svg class="ui-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></h2></summary>
               <p class="ui-section-description">Choose the language and appearance for your workspace.</p>
               <div class="ui-section-body">
-                <div class="grid-2">
-                  <label class="field"><span class="field-label">Language</span><select class="control"><option>English</option><option>简体中文</option></select></label>
-                  <label class="field"><span class="field-label">Appearance</span><select class="control"><option>Light</option><option>Dark</option><option>Follow system</option></select><span class="field-help">Save changes to apply.</span></label>
+                <div class="ui-language-background">
+                  <div class="field"><span class="field-label">Language</span><div class="ui-segmented" role="group" aria-label="Language"><button class="btn ui-button" lang="zh-CN" aria-pressed="false">简体中文</button><button class="btn ui-button" lang="en" aria-pressed="true">English</button></div></div>
+                  <div class="field"><span class="field-label">Background</span><div class="ui-segmented" role="group" aria-label="Background"><button class="btn ui-button" aria-pressed="true">System</button><button class="btn ui-button" aria-pressed="false">Light</button><button class="btn ui-button" aria-pressed="false">Dark</button></div></div>
                 </div>
-                <div class="ui-action-row settings-panel-actions"><button class="btn btn-primary" disabled>Save changes</button></div>
+                <div class="ui-action-row settings-panel-actions"><button class="btn btn-primary" disabled>Save changes</button><button class="btn">Restart setup</button></div>
               </div>
             </details>
             <details class="ui-section-card" aria-labelledby="knowledge-semantic-example-title">
@@ -600,7 +602,7 @@
           <div class="demo-stage vstack">
             <details class="ui-section-card" aria-labelledby="resume-trace-example-title">
               <summary class="ui-section-heading"><h2 id="resume-trace-example-title"><span class="ui-section-title">Agent trace</span><svg class="ui-section-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></h2></summary>
-              <div class="ui-section-body"><details class="ui-collapsible"><summary>Read resume bullets · Completed</summary><div>ReAct cycle 1 · Model request 1</div></details></div>
+              <div class="ui-section-body vstack"><div class="ui-action-row"><button class="ui-button">Copy diagnostic JSON</button></div><div class="ui-chat-message">Reviewing source bullets…</div><details class="ui-collapsible"><summary>Read resume bullets · Running</summary><div>ReAct cycle 1 · Model request 1 · Live trace</div></details></div>
             </details>
           </div>
         </div>
@@ -621,7 +623,7 @@
             <div class="ui-activity ui-activity--failed"><span class="ui-activity-symbol" aria-hidden="true">!</span><div class="ui-activity-body">Archive job · Not executed<details class="ui-collapsible"><summary>Details</summary><div class="ui-collapsible-content"><dl class="ui-details-list"><div><dt>Chat Run ID</dt><dd>f2ad4f18-70d3-4a20-9037-93440e0c6111</dd></div><div><dt>Run state</dt><dd>Failed</dd></div><div><dt>Calls / dispatched / rejected</dt><dd>4 / 1 / 3</dd></div><div><dt>Confirmed effect</dt><dd>Saved job · Archived</dd></div><div><dt>Protection reason</dt><dd>The same rejected operation was attempted again.</dd></div></dl></div></details></div></div>
             <div class="ui-activity ui-activity--uncertain"><span class="ui-activity-symbol" aria-hidden="true">!</span><div class="ui-activity-body">Operation may have completed<div class="ui-activity-description">Check the current state before trying again.</div></div></div>
             <div class="ui-chat-message">Your experience matches these requirements.</div>
-            <p class="rule-note">Composer focus keeps the neutral border and shadow; the textarea has no focus outline or glow. Model and action controls retain their focus indicators.</p>
+            <p class="rule-note">Composer focus keeps the neutral boundary and static boundary shadow; the textarea has no focus outline or glow. Model and action controls retain their focus indicators.</p>
             <div class="ui-composer-surface"><textarea class="control ui-textarea" aria-label="Example message" placeholder="Ask anything about your job search…"></textarea><div class="ui-composer-controls"><select class="control ui-select" aria-label="Example model"><option>Example model</option></select><button class="btn" aria-label="Send example" disabled>↑</button></div></div>
             <p class="muted" role="status">Waiting for the previous run… New messages are queued in this session.</p>
             <div class="ui-composer-surface"><textarea class="control ui-textarea" aria-label="Queued example message">A follow-up question</textarea><div class="ui-composer-controls"><select class="control ui-select" aria-label="Busy example model" disabled><option>Example model</option></select><button class="btn" aria-label="Stop example">■</button><button class="btn" aria-label="Queue example message">↑</button></div></div>
@@ -649,6 +651,16 @@
               </div>
             </div>
           </div>
+        </div>
+        <div class="demo">
+          <div class="demo-label">Human Ask · global Dialog / Radio / TextArea / ActionRow</div>
+          <div class="dialog-demo"><div class="dialog"><div class="dialog-body">
+            <h3>Your input is needed</h3><p>Which direction should this resume emphasize?</p>
+            <label><input type="radio" name="human-direction"> Backend</label>
+            <label><input type="radio" name="human-direction"> Full stack</label>
+            <div class="field"><label for="human-context">Additional answer</label><textarea id="human-context" placeholder="Optional context"></textarea></div>
+          </div><div class="dialog-foot"><button class="btn btn-ghost">Cancel</button><button class="btn btn-primary" disabled>Submit</button></div></div></div>
+          <p class="rule-note">Optional single choice, always free text. Submit needs a choice or nonblank text; Cancel returns cancellation. Native Browser/Inbox surfaces hide temporarily and restore without navigation.</p>
         </div>
         <div class="demo">
           <div class="demo-label">Copy Debug JSON · Rename → Copy Debug JSON → Delete</div>

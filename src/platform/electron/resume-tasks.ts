@@ -6,6 +6,7 @@ import { DataError, fail } from '../../domain/common/errors'
 import * as v from '../../domain/common/validation'
 import { isGenerating } from '../../domain/resume/state-machine'
 import type { ResumeEvent, ResumeTask, ResumeTrace } from './resume-contract'
+import type { AgentSnapshot } from '../../domain/chat/chat.types'
 import type { AISettings } from '../../shared/ai'
 import type { composeBackend } from '../database/backend'
 import { createAgentEngine, type AgentEngine } from '../agent/engine'
@@ -21,12 +22,12 @@ import type { FirstPartyRuntime, MCPAgentTools } from '../mcp/first-party-client
 interface Work {
   owner: number; runId: string; controller: AbortController; sequence: number
   tools: MCPAgentTools; done?: Promise<void>; emit: (event: ResumeEvent) => void
+  snapshot?: AgentSnapshot
 }
 export function resumeError(error: unknown): string {
   if (error instanceof OutputFailure) return error.code
-  if (error instanceof ToolError) return error.code === 'TOOL_AUDIT_UNAVAILABLE' ? 'AUDIT_UNAVAILABLE'
-    : error.code === 'TOOL_TIMEOUT' ? 'AGENT_TIMEOUT' : error.code === 'TOOL_CANCELLED' ? 'AGENT_CANCELLED' : error.code
-  return error instanceof DataError || error instanceof AgentError ? error.code : 'VALIDATION_FAILED'
+  if (error instanceof ToolError) return error.code === 'TOOL_TIMEOUT' ? 'AGENT_TIMEOUT' : error.code === 'TOOL_CANCELLED' ? 'AGENT_CANCELLED' : error.code
+  return error instanceof DataError || error instanceof AgentError ? error.code : 'GENERATION_FAILED'
 }
 /** Main owns windows and UI projection; Agent capabilities always use its MCP session. */
 export function createResumeTasks(deps: {
@@ -54,7 +55,7 @@ export function createResumeTasks(deps: {
   async function settle(tools: MCPAgentTools, runId: string, cancelled: boolean, error?: unknown) {
     const code = typeof error === 'string' ? error : resumeError(error)
     await tools.call(cancelled ? 'resume.cancel' : 'resume.fail', { runId,
-      ...(cancelled ? {} : { error: resumeFailures.includes(code) ? code : 'VALIDATION_FAILED' }) }, AbortSignal.timeout(10000))
+      ...(cancelled ? {} : { error: resumeFailures.includes(code) ? code : 'GENERATION_FAILED' }) }, AbortSignal.timeout(10000))
   }
   async function output(work: Work, artifactId: string) {
     event(work)
@@ -101,7 +102,7 @@ export function createResumeTasks(deps: {
       try {
         const args = v.object({ jobId: v.id, profileId: v.id })(input), settings = deps.settings()
         const config = requestConfig(settings, deps.key, settings.default)
-        const model = deps.model?.(settings.default!) ?? compatibleAgentModel(config, { audit: backend.recordAgentModel })
+        const model = deps.model?.(settings.default!) ?? compatibleAgentModel(config, {})
         tools = await deps.mcp.session('resume', controller.signal, requestId)
         const signal = AbortSignal.any([controller.signal, tools.signal])
         startInput = { ...args, requestId, model: { providerId: settings.default!.providerId, modelId: config.model } }
@@ -128,14 +129,20 @@ export function createResumeTasks(deps: {
             throw error
           }
           const snapshot = backend.chats.agentSnapshot(agentRunId)
+          work.snapshot = snapshot
+          event(work)
           let recorderFailure: unknown
-          const recorder = createAgentRecorder(backend.chats, snapshot, () => {}, error => { recorderFailure = error; controller.abort() })
+          const recorder = createAgentRecorder(backend.chats, snapshot, trace => {
+            work.sequence++; sequences.set(work.runId, work.sequence)
+            try { work.emit({ runId: work.runId, sequence: work.sequence, trace }) }
+            catch { controller.abort() }
+          }, error => { recorderFailure = error; controller.abort() })
           const handle = engine.start({
             invocation: { agent: 'resume', source: 'resume-generate', generationRunId: work.runId },
             requestId, model: choice, signal: controller.signal, onEvent: recorder.receive
           }, {
             runId: agentRunId, model: () => model,
-            capabilities: (selected, live) => resolveAskCapabilities(settings, selected, deps.key(selected.providerId), live),
+            capabilities: (selected, live) => resolveAskCapabilities(settings, selected, () => deps.key(selected.providerId), live),
             open: live => deps.mcp.openAgentRun({ agent: 'resume', agentRunId, sessionId: requestId, generationRunId: work.runId, signal: live }),
             started: recorder.started, status: recorder.status, failure: () => recorderFailure, error: resumeError,
             finish: outcome => finishAgentRecord(recorder.finish, outcome, resumeError, () => disposed)
@@ -182,9 +189,9 @@ export function createResumeTasks(deps: {
     },
     getTrace(owner: number, input: unknown): ResumeTrace | null {
       const { runId } = v.object({ runId: v.id })(input)
-      owned(owner, runId)
+      const work = owned(owner, runId)
       const id = run(runId).agentRunId
-      return id ? { ...(engine.getRun(id) ?? backend.chats.agentSnapshot(id)), cycles: backend.chats.agentCycles(id),
+      return id ? { ...structuredClone(work?.snapshot ?? engine.getRun(id) ?? backend.chats.agentSnapshot(id)), cycles: backend.chats.agentCycles(id),
         requests: backend.chats.listModelRequests(id, 64, 0).items } : null
     },
     async cancel(owner: number, input: unknown) {

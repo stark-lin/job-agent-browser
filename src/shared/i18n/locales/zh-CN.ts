@@ -2,6 +2,17 @@ import type { en } from './en'
 type Translation<T> = { [K in keyof T]: T[K] extends string ? string : Translation<T[K]> }
 
 export const zhCN = {
+  human: { title: '需要你的回答', text: '补充回答', clear: '清除选择', cancel: '取消', submit: '提交', error: '回答未能发送，请重试。' },
+  onboarding: {
+    setup: '引导步骤', appearance: '语言和背景', choice: 'AI 接入', model: '模型', agent: 'Agent', profile: '个人资料', ready: '完成',
+    language: '语言', background: '背景', system: '跟随系统', light: '浅色', dark: '深色', next: '继续', back: '返回', skip: '跳过', later: '暂不连接', finish: '进入 JAB',
+    chooseModel: '连接模型', modelDescription: '使用 JAB 内置 Ask AI', chooseAgent: '连接外部 Agent', agentDescription: '通过 MCP 和 Skills 访问 JAB',
+    verified: '已验证', installMCP: '安装 MCP', copyMCP: '复制 MCP 配置', copySkills: '复制 Skills 指引',
+    manual: '手动填写', pdf: '导入 PDF', external: '外部 Agent', name: '姓名', role: '求职方向', about: '个人简介', aboutPlaceholder: '填写个人经历', saveProfile: '保存资料', nameRequired: '请填写姓名后保存。',
+    choosePdf: '选择 PDF', importPdf: '导入', working: '处理中…', importFailed: 'PDF 导入失败：{{error}}', copy: '复制',
+    externalPrompt: '读取我的简历，提取结构化个人资料，使用 JAB MCP 的 profile 工具保存，并在写入前确认内容。', externalConfirmed: '我已通过外部 Agent 导入资料',
+    configured: '已配置', notConfigured: '未配置', profileReady: '已建立', profilePending: '未建立', summaryModel: 'AI 模型', summaryAgent: '外部 Agent', summaryProfile: '个人资料', restart: '重新初始化', restartHelp: '重新打开初始化向导，保留已保存的设置和个人资料。请先保存或放弃 Settings 中的修改。'
+  },
   selection: {
     ask: '发送给 Ask AI', job: '职位导入', ok: '确定',
     invalid: '请在 HTTP(S) 网页中选择 1 至 60,000 个字符。来源网址不能超过 4,096 个字符，标题不能超过 1,000 个字符。',
@@ -85,7 +96,7 @@ export const zhCN = {
   "rebuilt": "检索索引已重建"
 },
   ask: {
-  runtime: { pending: '等待上一轮完成…', compacting: '正在压缩上下文…', searching: '正在搜索工具…', activating: '正在激活工具…' },
+  runtime: { humanWaiting: '等待你的回答…', pending: '等待上一轮完成…', compacting: '正在压缩上下文…', searching: '正在搜索工具…', activating: '正在激活工具…' },
   "sessions": "会话",
   "openSessions": "打开会话列表",
   "close": "关闭",
@@ -102,7 +113,7 @@ export const zhCN = {
   "thought": "思考了 {{seconds}} 秒",
   copyContent: '复制', reasoning: '推理内容', encryptedReasoning: '加密推理', encryptedUnavailable: '提供商返回了加密推理，没有可读文本。',
   source: '来源', elapsed: '耗时', toolName: '工具', callId: '调用 ID', executionState: '状态', arguments: '参数 · JSON', result: '结果 · JSON', toolError: '错误',
-  guard: { level: '进展保护', warning: '告警', recovery: '恢复', nextAction: '下一步', changeStrategy: '切换其他已授权数据源，或根据已确认的信息回答。', runId: 'Chat Run ID', runState: '运行状态', status: '运行保护', active: '生效中', blocked: '已停止', calls: '调用次数', executedCalls: '已派发调用', rejections: '拦截次数', noProgress: '连续无进展次数', reason: '保护原因', confirmedEffect: '已确认操作', archived: '已归档', restored: '已恢复', notExecuted: '未执行',
+  guard: { executionId: '执行 ID', level: '进展保护', warning: '告警', recovery: '恢复', nextAction: '下一步', changeStrategy: '切换其他已授权数据源，或根据已确认的信息回答。', runId: 'Chat Run ID', runState: '运行状态', status: '运行保护', active: '生效中', blocked: '已停止', calls: '调用次数', executedCalls: '已派发调用', rejections: '拦截次数', noProgress: '连续无进展次数', reason: '保护原因', confirmedEffect: '已确认操作', archived: '已归档', restored: '已恢复', notExecuted: '未执行',
     reasons: { DUPLICATE_WRITE: '此前已确认该操作成功。', REVERSED_WRITE: '此操作会反转本轮已确认的结果。', NO_PROGRESS_LOOP: '重复调用未取得进展。', CALL_BUDGET_EXCEEDED: '已达到本轮调用上限。', REPEATED_VIOLATION: '再次尝试了相同的被拦截操作。', WRITE_OUTCOME_UNKNOWN: '无法确认写入结果，请核对当前状态后继续。' } },
   itemStates: { streaming: '正在思考', running: '运行中', completed: '已完成', failed: '失败', cancelled: '已停止', uncertain: '结果不确定', interrupted: '已中断' },
   "summary": "思考摘要",
@@ -146,6 +157,7 @@ export const zhCN = {
   "toolRunning": "正在执行：{{action}}",
   "toolFailed": "未能完成：{{action}}",
   "tools": {
+    scope: '查看工具目录', humanAsk: '询问用户',
     searchTools: '搜索工具', activateTools: '激活工具',
     "jobs": "读取已保存职位",
     "job": "读取职位",
@@ -189,7 +201,7 @@ export const zhCN = {
     "tool": "执行操作"
   },
   "errors": {
-    "ASK_CONTEXT_UNKNOWN": "无法确认模型实际上下文窗口，请在设置中填写部署参数。", "ASK_CONTEXT_TOO_SMALL": "Ask AI 需要至少 65,536 Tokens 的实际上下文窗口。", "ASK_CONTEXT_OVERFLOW": "压缩后当前任务仍超出上下文预算，请缩小请求。",
+    "ASK_CONTEXT_UNKNOWN": "模型返回了无效的上下文限制。", "ASK_CONTEXT_TOO_SMALL": "Ask AI 需要至少 65,536 Tokens 的实际上下文窗口。", "ASK_CONTEXT_OVERFLOW": "压缩后当前任务仍超出上下文预算，请缩小请求。",
     "UNKNOWN": "未能完成操作，请重试。",
     "INVALID_INPUT": "请检查消息和模型选择。",
     "NOT_FOUND": "此会话已不存在。",
@@ -201,11 +213,11 @@ export const zhCN = {
     "CLIPBOARD_FAILED": "无法确认剪贴板中的完整内容，请重试。",
     "NOT_IMPLEMENTED": "当前宿主不支持复制调试数据。",
     "STORAGE_UNAVAILABLE": "无法保存或加载对话。",
-    "AUDIT_UNAVAILABLE": "无法记录必要审计，执行已停止。",
+
     "TOOL_GUARD_DUPLICATE": "本次未重复执行，此前的操作结果已确认。",
     "TOOL_GUARD_CONFLICT": "本次操作会反转已确认的结果，因此未执行。",
     "TOOL_GUARD_TERMINATED": "运行保护已停止执行，已完成的修改仍然保留。",
-    "TOOL_AUDIT_UNAVAILABLE": "无法记录操作审计，请核对当前状态后继续。",
+
     "AI_NOT_CONFIGURED": "请在设置中选择已配置的提供商和模型。",
     "ENCRYPTION_UNAVAILABLE": "无法读取提供商密钥，请检查设置。",
     "AI_AUTH_FAILED": "提供商拒绝了凭据。",
@@ -350,7 +362,7 @@ export const zhCN = {
       "INVALID_INPUT": "请检查职位名称、公司名称、URL、薪资范围及字段长度。",
       "STORAGE_BUSY": "存储正忙，请重试保存。",
       "STORAGE_UNAVAILABLE": "无法保存本地数据，已保留填写内容。",
-      "AUDIT_UNAVAILABLE": "无法保存必需的审计记录，工作未创建。",
+
       "NOT_FOUND": "关联记录已不存在，请重新加载后重试。",
       "CONFLICT": "存在数据冲突，无法保存工作。",
       "JOB_ACCESS_RESTRICTED": "该页面需要登录、验证或限制访问，请手工填写。",
@@ -473,69 +485,33 @@ export const zhCN = {
     "failed": "未能完成「{{title}}」",
     "noModel": "请先在设置中选择默认 Ask AI 模型。"
   },
+  connection: {
+    title: 'AI 连接', endpoint: 'Endpoint', apiKey: 'API 密钥', model: '模型', advanced: '高级',
+    name: '连接名称', preset: '服务预设', authentication: '身份验证', auto: '自动', none: '无',
+    local: '本地', custom: '自定义', optional: '可选', keepKey: '留空保留已保存的密钥',
+    endpointKeyChange: '保存此 Endpoint 会移除原地址的密钥。',
+    manualId: '手动模型 ID', modelList: '模型列表', addModel: '添加模型', removeModel: '移除模型',
+    contextWindow: '上下文窗口', maxOutputTokens: '最大输出 Tokens', fallback: '自动（回退到 {{count, number}}）',
+    requestSeconds: 'AI 请求超时', modelsSeconds: '模型发现超时', pageSeconds: '网页读取超时', seconds: '{{count}} 秒',
+    restoreDefaults: '恢复默认值', discoverAutomatically: '自动发现', chooseModel: '选择模型后继续。',
+    invalidDiscovery: 'Endpoint 必须返回有效且非空的模型列表。',
+    connecting: '正在连接…', invalidEndpoint: '请输入 HTTPS 或回环 HTTP Endpoint，且不包含凭据、查询参数或片段。',
+    invalidModel: '请输入不含空格且不超过 200 个字符的模型 ID。',
+    invalidLimits: '请输入整数 Tokens（1–100,000,000）和秒数（1–3,600）。最大输出不能超过上下文窗口。',
+    removeKey: '删除已保存的密钥', undoKeyRemoval: '保留已保存的密钥',
+    savedConnection: '已保存的连接', newConnection: '新建连接', deleteConnection: '删除连接',
+    deleteDescription: '删除 {{name}} 及其已保存的 API 密钥？'
+  },
   settings: {
+    testConnection: '测试连接', testing: '正在测试…',
     configureModel: '配置模型',
     "invalidSmartPaste": "请为每条配置填写有效的标题和提示词。",
-    contextWindow: '实际上下文窗口（Tokens）', contextWindowHelp: 'Ask AI 至少需要 65,536。请填写部署时的实际限制；可检测到的运行参数优先。', maxOutputTokens: '模型最大输出 Tokens',
-
-    "aiDescription": "配置兼容 OpenAI Chat Completions 的服务。每个 Provider 的密钥分别加密保存。",
-    "requestTimeout": "AI 请求超时（秒）",
-    "pageTimeout": "职位网页读取超时（秒）",
-    "modelsTimeout": "模型检测超时（秒）",
-    "timeoutHelp": "填写 1–3600 的整数秒数，保存后用于新请求。AI 请求超时适用于对话、职位/资料解析及简历生成中的每次 AI 调用。这些设置对所有 Provider 生效。",
-    "newProvider": "新 Provider",
-    "addProvider": "添加 Provider",
-    "removeProvider": "移除 Provider",
-    "providerName": "Provider 名称",
-    "baseURL": "Endpoint",
-    "baseURLHelp": "服务地址，例如 LM Studio 的 http://127.0.0.1:1234。普通地址自动使用 /v1，已有 API 路径会保留。除回环地址外必须使用 HTTPS。",
-    "authentication": "身份验证",
-    "keyRequired": "需要 API Key",
-    "noKey": "无需 API Key",
-    "models": "模型 ID",
-    "modelsHelp": "每行一个模型 ID，最多 100 个。可在上方检测并选择模型，也可手动填写。",
-    "detectModels": "检测模型",
-    "detectingModels": "正在检测模型…",
-    "detectModelsHelp": "请先保存 endpoint 和身份验证设置；如需 API Key，请先保存密钥，再检测模型。选择的模型会加入草稿，保存更改后才能使用。",
-    "detectedModels": "可用模型",
-    "modelsDetected": "检测到 {{count}} 个模型。选择模型以添加；列表中的模型不一定支持 Chat Completions 或工具调用。",
-    "selectDetectedModel": "选择要添加的模型",
-    "noModelsDetected": "服务未返回模型。请在本地服务中加载模型后重试，或手动填写模型 ID。",
-    "defaultModel": "默认模型",
-    "makeDefault": "设为全局默认",
-    "currentDefault": "默认：{{provider}} / {{model}}",
-    "noDefault": "尚未选择全局默认。",
-    "removeKeyFirst": "移除 Provider 配置前请先删除其密钥；保存更改后生效。",
-    "saveProviderFirst": "请先保存 Provider 配置，再保存密钥。",
-    "invalidAI": "请检查 endpoint、唯一且非空的模型 ID、默认模型及超时设置（1–3600 的整数秒数）。",
-    "testConnection": "测试连接",
-    "testing": "正在测试…",
-    "connectionOK": "连接与流式响应已验证。",
-    "testHelp": "使用已保存的 Provider 和模型发送短请求，可能产生用量费用。",
-
     general: '通用', generalDescription: '选择工作区的显示语言和外观。', language: '语言', appearance: '外观', light: '浅色', dark: '暗夜', system: '跟随系统', appearanceHelp: '保存后生效。跟随系统会随系统外观变化自动更新。',
-    ai: 'AI 服务',  provider: '服务商', apiKey: 'API 密钥', keyPlaceholder: '输入新的 API 密钥', keyHelp: '通过操作系统加密。此处不会显示已保存的密钥。',
-    configured: '已保存密钥', notConfigured: '尚未保存密钥', encryptionUnavailable: '此设备无法使用安全的密钥存储。',
     mailbox: '邮箱', mailboxDescription: '从收件箱直接打开网页邮箱。', mailProvider: '邮箱服务商', none: '未配置', custom: '自定义网页邮箱', mailURL: '网页邮箱地址', mailHelp: '使用 HTTPS 地址，且网址中不得包含用户名或密码。', mailInvalid: '请输入有效的 HTTPS 网页邮箱地址，且不得包含登录凭据。',
-    save: '保存更改', saveKey: '保存密钥', replaceKey: '替换密钥', deleteKey: '删除密钥', saving: '正在保存…', saved: '更改已保存。', keySaved: '密钥已安全保存。', keyDeleted: '密钥已删除。', deleteTitle: '删除已保存的 API 密钥？', deleteDescription: '你可以稍后添加新的密钥。', cancel: '取消',
+    save: '保存更改', saving: '正在保存…', saved: '更改已保存。', cancel: '取消',
     unsaved: '有未保存的更改', loading: '正在加载设置…', loadFailed: '无法加载设置。', saveFailed: '无法保存更改。之前的设置仍然保留。', retry: '重试', discardTitle: '放弃更改并离开？', discardDescription: '未保存的设置将被丢弃。', discard: '放弃更改', stay: '继续编辑'
   },
-  audit: {
-    title: '审计日志', description: '查看本地审计记录，最新记录优先。查看和筛选不会产生审计记录。',
-    scope: '设置与密钥保存不产生审计记录。AI 成功表示流已启动，不代表响应完成。日志仅包含元数据。',
-    targetType: '目标类型', target: '目标', targetId: '目标 ID', status: '状态', all: '全部',
-    from: '开始时间', to: '结束时间', localTime: '本地时间，包含边界时刻。', advanced: '高级筛选', exactMatch: '精确匹配 ID。',
-    requestId: '请求 ID', transactionId: '事务 ID', query: '查询日志', reset: '重置', refresh: '刷新',
-    time: '时间', event: '事件', action: '操作', details: '审计详情', viewEntry: '查看第 {{sequence}} 条审计记录',
-    recordId: '记录 ID', sequence: '序号', errorCode: '错误码', component: '组件', location: '位置', source: '来源', actor: '执行者',
-    detailDescription: '审计元数据。此处不存储业务内容、提示词、响应或密钥。', close: '关闭', noValue: '无',
-    loading: '正在加载审计记录…', loadFailed: '无法加载审计记录。', empty: '暂无审计记录。', noMatches: '没有符合筛选条件的记录。',
-    pagination: '共 {{total}} 条记录 · 第 {{page}} / {{pages}} 页', previous: '上一页', next: '下一页',
-    invalidId: '请输入精确目标 ID（最多 120 个字符），请求和事务 ID 必须为有效 UUID。',
-    invalidTime: '请输入有效的本地日期和时间。', invalidRange: '结束时间不得早于开始时间。',
-    statuses: { SUCCESS: '成功', FAILURE: '失败' }, actions: { CREATE: '创建', UPDATE: '更新', DELETE: '删除' },
-    targets: { company: '公司', job: '职位', job_source: '职位来源', job_event: '职位事件', profile: '个人资料', profile_item: '资料条目', fact: '事实', generation_run: '生成任务', artifact: '产物', artifact_fact: '产物事实', ai_request: 'AI 请求' }
-  },
+
   ai: {
   "model": "模型",
   "subtitle": "使用你选择的 Provider 和模型对话。",
@@ -555,7 +531,7 @@ export const zhCN = {
   "errors": {
     "INVALID_INPUT": "请求格式或上下文长度超出支持范围。",
     "FORBIDDEN": "无权执行此请求。",
-    "AUDIT_UNAVAILABLE": "无法记录调用审计，已停止流式响应。",
+
     "ENCRYPTION_UNAVAILABLE": "安全密钥存储不可用。",
     "STORAGE_UNAVAILABLE": "无法读取 AI 设置或凭据。",
     "AI_NOT_CONFIGURED": "请在设置中保存 Provider、模型以及所需密钥。",
@@ -592,6 +568,7 @@ export const zhCN = {
     stages: { COPYING: "复制个人资料", REWRITING: "改写简历要点", VALIDATING: "校验简历", PUBLISHING: "发布简历", OUTPUT: "生成 HTML / PDF" },
     statuses: { CREATED: "已创建", COPYING: "正在复制个人资料…", REWRITING: "正在改写简历要点…", VALIDATING: "正在校验…", PUBLISHING: "正在发布…", PUBLISHED: "简历已发布", FAILED: "生成失败", CANCELLED: "已取消", INTERRUPTED: "已中断。请生成新版本以重试。" },
     trace: "Agent 运行追踪", cycles: "ReAct 循环", requests: "模型请求", traceError: "无法读取运行追踪。",
+    copyDiagnostics: "复制诊断 JSON", copyDiagnosticsError: "无法复制诊断 JSON，请重试。",
     "outputs": {
         "PENDING": "等待输出",
         "RUNNING": "正在生成预览和 PDF…",
@@ -606,7 +583,24 @@ export const zhCN = {
         "FORBIDDEN": "该任务属于另一个窗口。",
         "NOT_FOUND": "职位、个人资料或简历成品已被删除。",
         "STORAGE_UNAVAILABLE": "本地存储不可用。",
-        "VALIDATION_FAILED": "模型返回的内容无效或不受支持，请生成新版本。",
+        "VALIDATION_FAILED": "简历未通过文档结构或大小校验。请先检查已保存的个人资料和 Agent 轨迹，再重新生成。",
+        "GENERATION_FAILED": "生成意外停止。请先查看 Agent 轨迹中最后完成的步骤，再重试。",
+        "CONFLICT": "生成状态已变化，请检查最新任务和 Agent 轨迹。",
+        "STORAGE_BUSY": "本地存储正忙，请等待当前操作完成后重试。",
+        "TOOL_INVALID_INPUT": "简历工具参数无效，或复制的个人资料超过生成限制。请检查 Agent 轨迹和已保存的资料。",
+        "TOOL_INVALID_OUTPUT": "工具返回的结果格式无效或过大，请查看 Agent 轨迹中失败的工具。",
+        "TOOL_EXECUTION_FAILED": "生成工具执行失败。请检查 Agent 轨迹；已提交的修改可能已经保存。",
+        "TOOL_CONFLICT": "简历工具遇到状态冲突，请检查最新任务和 Agent 轨迹。",
+        "TOOL_FORBIDDEN": "工具调用超出了本次生成任务的权限。",
+        "TOOL_NOT_FOUND": "所需工具或已保存记录不可用，请检查 Agent 轨迹。",
+        "TOOL_UNAVAILABLE": "所需工具不可用，请检查应用和 MCP 连接。",
+        "TOOL_BUSY": "生成工具正忙，请等待当前操作完成后重试。",
+        "TOOL_INVALID_CONFIG": "生成工具配置无效，请检查 MCP 连接和 Agent 轨迹。",
+        "TOOL_UNSUPPORTED": "工具返回了不受支持的响应，请检查 MCP 连接和 Agent 轨迹。",
+        "TOOL_GUARD_DUPLICATE": "重复工具调用已被阻止，请在 Agent 轨迹中查看已确认的结果。",
+        "TOOL_GUARD_CONFLICT": "冲突的工具调用已被阻止，请检查最新任务和 Agent 轨迹。",
+        "MCP_CONNECT_FAILED": "无法连接简历 MCP 服务，请检查应用运行环境后重试。",
+        "MCP_INVALID_RESPONSE": "简历 MCP 服务返回了无效响应，请先检查 Agent 轨迹再重试。",
         "GATE_REJECTED": "现有证据不足以支持此职位，请检查缺失的证据。",
         "PROCESS_INTERRUPTED": "生成已中断，请生成新版本。",
         "AGENT_PROTOCOL_ERROR": "模型响应或工具协议无效。",
@@ -617,11 +611,17 @@ export const zhCN = {
         "OUTPUT_FAILED": "HTML / PDF 输出失败，简历仍然保留，请重建输出。",
         "OUTPUT_INTERRUPTED": "输出已中断，可直接重建，无需重新生成内容。",
         "EDIT_CONFLICT": "简历已更新，或 PDF 正在编译。草稿仍保留，请核对最新版本后再保存。",
-        "OUTPUT_MISSING": "输出文件缺失，请重建 HTML / PDF。",
-        "AUDIT_UNAVAILABLE": "审计存储不可用，已停止生成。"
+        "OUTPUT_MISSING": "输出文件缺失，请重建 HTML / PDF。"
+
     }
 },
   profile: {
+    profiles: '履历管理', chooseProfile: '当前履历', profileTitle: '履历标题', newProfile: '新建履历', duplicate: '复制履历', freeze: '确认履历', restore: '恢复确认版本', confirm: '确认', appendCurrent: '追加到当前履历',
+    actions: { new: '新建履历', duplicate: '复制当前工作履历', freeze: '确认履历', restore: '恢复确认版本' },
+    freezeDescription: '确认已复查当前履历，保留这份结构化快照供日后恢复。后续编辑只改变工作副本。',
+    restoreDescription: '将当前履历的标题、联系方式、简介、条目和事实替换为人工确认版本，当前工作副本的修改会被替换。其他履历、聊天和已生成简历保持不变。',
+    switchTitle: '放弃未保存修改？', switchDescription: '未保存的表单和当前导入草稿将被丢弃，已经保存的内容会保留。', leave: '放弃并切换',
+
     unmapped: '待归类原文', sourcePosition: '第 {{page}} 页第 {{line}} 行', mapField: '归入字段',
     basic: '基本信息', independent: '独立事实', noProfile: '保存姓名以创建资料，或导入 PDF。', empty: '暂无记录。',
     add: '新增', edit: '编辑', remove: '删除', cancel: '取消', save: '保存', saving: '保存中…', saved: '已保存', retry: '重试',

@@ -40,9 +40,11 @@ test('session saves parent once, attaches remaining facts later and replays unce
   const importer = createProfileImporter({ ai: mock.ai, extract: async () => structuredClone(pages), apply: f.backend.applyProfileImport })
   t.after(() => importer.dispose())
   const file = importer.select(1, new Uint8Array([1])), task = await ready(importer, 1, file.fileId), first = selection(task.draft, task.sessionId)
-  const saved = value(importer.apply(1, first)), count = value(await f.api.audit.list({})).total
+  const saved = value(importer.apply(1, first));
+  const before = value(await f.api.profiles.getProfile({ id: saved.profile.id }))
   assert.deepEqual(value(importer.apply(1, first)), saved)
-  assert.equal(value(await f.api.audit.list({})).total, count)
+  assert.deepEqual(value(await f.api.profiles.getProfile({ id: saved.profile.id })), before)
+
   assert.throws(() => importer.apply(1, { ...first, contact: { name: 'Different' } }), /CONFLICT/)
   assert.throws(() => importer.apply(1, { ...first, batchId: randomUUID(), profileId: saved.profile.id }), /CONFLICT/)
   const { draftId, itemDraftId, details } = task.draft.facts[1]
@@ -156,4 +158,29 @@ test('source order survives reversed partial saves with manual entries inserted 
   value(importer.apply(1, batch(0, profileId)))
   assert.deepEqual(f.backend.profiles.listItems({ profileId }).items.map(item => item.title), ['Project 1', 'Project 2', 'Manual'])
   assert.deepEqual(f.backend.profiles.listFacts({ profileId }).items.map(fact => fact.content), ['Fact 1', 'Fact 2', 'Manual fact'])
+})
+
+test('review confirmation saves the complete selection and immutable snapshot in one short transaction', async t => {
+  const f = fixture(t), mock = aiFixture(), db = f.database.connection
+  const importer = createProfileImporter({ ai: mock.ai, extract: async () => structuredClone(pages), apply: f.backend.applyProfileImport })
+  t.after(() => importer.dispose())
+  const task = await ready(importer, 1, importer.select(1, new Uint8Array([1])).fileId)
+  const input = { ...selection(task.draft, task.sessionId), facts: task.draft.facts.map(({ draftId, itemDraftId, details }) => ({ draftId, itemDraftId, details, profileItemId: null })) }
+  assert.equal(f.backend.profiles.listProfiles({}).total, 0)
+  assert.equal(db.prepare('SELECT count(*) n FROM profile_baselines').get()?.n, 0, 'unconfirmed Review stays temporary')
+  db.exec("CREATE TRIGGER fixture_snapshot_failure BEFORE INSERT ON profile_baselines BEGIN SELECT RAISE(ABORT,'fixture'); END")
+  assert.deepEqual(importer.apply(1, input), { ok: false, error: 'CONFLICT' })
+  for (const table of ['profiles', 'profile_items', 'facts', 'profile_order_counters', 'profile_baselines']) assert.equal(db.prepare(`SELECT count(*) n FROM ${table}`).get()?.n, 0, table)
+  db.exec('DROP TRIGGER fixture_snapshot_failure')
+  const saved = value(importer.apply(1, input))
+  const baseline = db.prepare('SELECT snapshot_json FROM profile_baselines WHERE profile_id=?').get(saved.profile.id)!
+  const snapshot = JSON.parse(String(baseline.snapshot_json))
+  assert.equal(snapshot.profile.name, 'Candidate')
+  assert.deepEqual(snapshot.items, saved.items)
+  assert.deepEqual(snapshot.facts.map(({ sortOrder: _sort, ...fact }: { sortOrder: number }) => fact), saved.facts)
+  assert.equal(saved.facts.length, 2)
+  assert.deepEqual(value(importer.apply(1, input)), saved)
+  assert.deepEqual(db.prepare('SELECT snapshot_json FROM profile_baselines WHERE profile_id=?').get(saved.profile.id), baseline)
+  importer.discard(1, { sessionId: task.sessionId })
+  assert.equal(f.backend.profiles.listFacts({ profileId: saved.profile.id }).total, 2)
 })

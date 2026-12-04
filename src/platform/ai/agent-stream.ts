@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { AgentError, abortable, type AgentModelEvent, type AgentModelInput, type AgentResponse, type AgentUsage } from '../../shared/agent'
-import { DataError, type ErrorCode } from '../../domain/common/errors'
+import { DataError } from '../../domain/common/errors'
 import type { ChatRequest, Fetch } from './compatible'
 import { outputTokenParameters, postChat, requestTimeout } from './transport'
 import { parseAgentResponse, protocol, providerMessages, providerTools } from './agent-protocol'
@@ -12,11 +11,11 @@ type ObjectValue = Record<string, unknown>
 const object = (value: unknown): ObjectValue => value && typeof value === 'object' && !Array.isArray(value) ? value as ObjectValue : protocol()
 interface PartialCall { id: string; type: string; function: { name: string; arguments: string } }
 
-/** Only completed, validated and audited batches can expose executable tool calls. */
+/** Only completed and validated batches can expose executable tool calls. */
 export async function* agentStream(config: Omit<ChatRequest, 'messages'>, deps: {
-  audit(requestId: string, error: ErrorCode | null): void; transport?: Fetch; timeoutMs?: number
+  transport?: Fetch; timeoutMs?: number
 }, input: AgentModelInput): AsyncIterable<AgentModelEvent> {
-  const timeout = requestTimeout(input.signal, deps.timeoutMs ?? config.timeoutMs), requestId = randomUUID()
+  const timeout = requestTimeout(input.signal, deps.timeoutMs ?? config.timeoutMs)
   let failure: unknown, result: AgentResponse | undefined, finished: string | null = null, content = '', output = 0, done = false
   const calls = new Map<number, PartialCall>()
   const reasoning = new ReasoningAccumulator()
@@ -46,21 +45,21 @@ export async function* agentStream(config: Omit<ChatRequest, 'messages'>, deps: 
       const text = typeof delta.content === 'string' ? delta.content : ''
       output += Buffer.byteLength(text)
       if (output + reasoning.bytes > 1000000) protocol()
-      for (const part of reasoningDeltas) yield { type: 'reasoning.delta', ...part }
-      if (text) { content += text; yield { type: 'content.delta', text } }
+      let toolProgress = false
       if (delta.tool_calls !== undefined) {
         if (!Array.isArray(delta.tool_calls) || delta.tool_calls.length > 32) protocol()
         for (const raw of delta.tool_calls) {
           const part = object(raw), index = part.index
           if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= 32) protocol()
           const call = calls.get(index) ?? { id: '', type: '', function: { name: '', arguments: '' } }
-          if (part.id !== undefined) { if (typeof part.id !== 'string') protocol(); call.id += part.id }
+          if (part.id !== undefined) { if (typeof part.id !== 'string') protocol(); call.id += part.id; toolProgress ||= Boolean(part.id) }
           if (part.type !== undefined) { if (part.type !== 'function' || call.type && call.type !== part.type) protocol(); call.type = part.type }
           if (part.function !== undefined) {
             const fn = object(part.function)
             for (const key of ['name', 'arguments'] as const) if (fn[key] !== undefined) {
               if (typeof fn[key] !== 'string') protocol()
               call.function[key] += fn[key]
+              toolProgress ||= Boolean(fn[key])
             }
           }
           if (call.id.length > 200 || call.function.name.length > 200 || Buffer.byteLength(call.function.arguments) > 1048576) protocol()
@@ -71,6 +70,9 @@ export async function* agentStream(config: Omit<ChatRequest, 'messages'>, deps: 
         if (!['stop', 'tool_calls'].includes(String(choice.finish_reason))) protocol()
         finished = String(choice.finish_reason)
       }
+      if (text || reasoningDeltas.length || toolProgress || finished) timeout.refresh()
+      for (const part of reasoningDeltas) yield { type: 'reasoning.delta', ...part }
+      if (text) { content += text; yield { type: 'content.delta', text } }
     }
     if (!finished || !done) protocol()
     const ordered = [...calls].sort(([a], [b]) => a - b)
@@ -84,9 +86,6 @@ export async function* agentStream(config: Omit<ChatRequest, 'messages'>, deps: 
       : error instanceof AgentError || error instanceof DataError ? error : new AgentError(error instanceof SyntaxError || error instanceof TypeError && String(error).includes('encoded') ? 'AGENT_PROTOCOL_ERROR' : 'AI_CONNECT_FAILED')
   } finally {
     timeout.dispose()
-    const codes: Record<string, ErrorCode> = { AGENT_CANCELLED: 'AI_CANCELLED', AGENT_TIMEOUT: 'AI_TIMEOUT', AGENT_PROTOCOL_ERROR: 'AI_PROTOCOL_ERROR', AI_CONNECT_FAILED: 'AI_CONNECT_FAILED' }
-    const code = failure instanceof DataError ? failure.code : failure instanceof AgentError ? codes[failure.code] ?? 'AI_PROVIDER_FAILED' : result ? null : 'AI_CANCELLED'
-    try { deps.audit(requestId, code) } catch { throw new AgentError('AUDIT_UNAVAILABLE') }
   }
   if (failure) throw failure
   for (const call of result!.toolCalls) yield { type: 'tool_call.ready', call }

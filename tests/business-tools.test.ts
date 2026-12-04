@@ -33,7 +33,7 @@ test('job import validates structured data, atomically records sources and recei
 })
 
 test('application tools enforce transitions, archive rules, event ownership and idempotent mutations', async t => {
-  const f = await firstPartyFixture(t), tools = await f.mcp.session('application', signal()), jobId = f.job.id
+  const f = await firstPartyFixture(t); let tools = await f.mcp.session('application', signal()); const jobId = f.job.id
   const call = (name: string, args: object) => tools.call(name, args, signal())
   const before = await call('application.get', { jobId }) as ReturnType<typeof applicationState>
   assert(before.allowedNextStatuses.includes('APPLIED'))
@@ -46,8 +46,8 @@ test('application tools enforce transitions, archive rules, event ownership and 
   assert.equal(edited.description, f.job.description)
   assert.deepEqual(await call('job.update', patch), edited)
   await assert.rejects(call('job.update', { id: jobId, changes: { applicationStatus: 'OFFER' } }), { code: 'TOOL_INVALID_INPUT' })
-  const archived = await call('job.set_archived', { id: jobId, archived: true })
-  assert.deepEqual(await call('job.set_archived', { id: jobId, archived: true }), archived)
+  await call('job.set_archived', { id: jobId, archived: true })
+  await assert.rejects(call('job.set_archived', { id: jobId, archived: true }), { code: 'TOOL_GUARD_DUPLICATE' })
   assert.deepEqual((await call('application.get', { jobId }) as ReturnType<typeof applicationState>).allowedNextStatuses, [])
   await assert.rejects(call('application.set_status', { jobId, status: 'INTERVIEW' }), { code: 'TOOL_CONFLICT' })
   const note = { jobId, text: 'Still keep a note', requestId: randomUUID() }
@@ -56,6 +56,7 @@ test('application tools enforce transitions, archive rules, event ownership and 
   await assert.rejects(call('application.add_note', { ...note, text: 'Conflict' }), { code: 'TOOL_CONFLICT' })
   const schedule = { jobId, requestId: randomUUID(), type: 'INTERVIEW', title: 'Interview', startsAt: '2026-10-27T03:00:00.000Z' }
   await assert.rejects(call('application.schedule_event', schedule), { code: 'TOOL_CONFLICT' })
+  await tools.close(); tools = await f.mcp.session('application', signal())
   await call('job.set_archived', { id: jobId, archived: false })
   const scheduled = await call('application.schedule_event', schedule) as JobEvent
   assert.deepEqual(await call('application.schedule_event', schedule), scheduled)
@@ -65,21 +66,22 @@ test('application tools enforce transitions, archive rules, event ownership and 
   const moved = await call('application.reschedule_event', reschedule)
   assert.deepEqual(await call('application.reschedule_event', reschedule), moved)
   assert.equal((await call('application.list_events', { jobId }) as PageResult<JobEvent>).total, 3)
-  const events = f.backend.dispatch('audit', 'list', { targetType: 'job_event', targetId: scheduled.id })
-  assert(events.ok)
-  assert.equal((events.value as PageResult<{ eventType: string; status: string }>).items.filter(item => item.eventType === 'APPLICATION_RESCHEDULE' && item.status === 'SUCCESS').length, 1)
+  assert.equal((await call('application.list_events', { jobId }) as PageResult<JobEvent>).items.find(event => event.id === scheduled.id)?.startsAt, reschedule.startsAt)
 })
 
-test('operation receipts survive concurrent independent Server writes and a Server restart', async t => {
+test('operation receipts survive sequential independent Server writes and a Server restart', async t => {
   const f = await firstPartyFixture(t)
-  const [a, b] = await Promise.all([f.mcp.session('job-capture', signal()), f.mcp.session('application', signal())])
+  const a = await f.mcp.session('job-capture', signal())
+  await assert.rejects(f.mcp.session('application', signal()), { code: 'TOOL_BUSY' })
   const request = { requestId: randomUUID(), details: { title: 'Concurrent', companyNameRaw: 'Company' } }
-  const [left, right] = await Promise.all([a.call('job.import', request, signal()), b.call('job.import', request, signal())])
-  assert.deepEqual(left, right)
+  const left = await a.call('job.import', request, signal())
   const note = { requestId: randomUUID(), jobId: f.job.id, text: 'One note' }
-  const [one, two] = await Promise.all([a.call('application.add_note', note, signal()), b.call('application.add_note', note, signal())])
-  assert.deepEqual(one, two)
+  const one = await a.call('application.add_note', note, signal())
   await a.close()
+  const b = await f.mcp.session('application', signal())
+  assert.deepEqual(await b.call('job.import', request, signal()), left)
+  assert.deepEqual(await b.call('application.add_note', note, signal()), one)
+  await b.close()
   const restarted = await f.mcp.session('job-capture', signal())
   assert.deepEqual(await restarted.call('job.import', request, signal()), left)
   assert.deepEqual(await restarted.call('application.add_note', note, signal()), one)
@@ -87,7 +89,7 @@ test('operation receipts survive concurrent independent Server writes and a Serv
   assert.equal(f.backend.applications.listEvents({ jobId: f.job.id }).total, 1)
 })
 
-test('receipt and business changes roll back together, while a lost terminal audit can be retried without duplication', async t => {
+test('receipt and business changes roll back together, while committed requests can be retried without duplication', async t => {
   const f = await firstPartyFixture(t), tools = await f.mcp.session('job-capture', signal())
   const request = { requestId: randomUUID(), details: { title: 'Atomic receipt', companyNameRaw: 'Company' } }
   f.database.connection.exec("CREATE TRIGGER fixture_receipt_failure BEFORE INSERT ON operation_receipts BEGIN SELECT RAISE(ABORT,'fixture'); END")
@@ -95,15 +97,13 @@ test('receipt and business changes roll back together, while a lost terminal aud
   assert.equal(f.backend.jobs.listJobs({}).total, 1)
   assert.equal(f.database.connection.prepare('SELECT count(*) n FROM operation_receipts').get()?.n, 0)
   f.database.connection.exec('DROP TRIGGER fixture_receipt_failure')
-  f.flag('fail-audit-finish')
-  await assert.rejects(tools.call('job.import', request, signal()), { code: 'TOOL_AUDIT_UNAVAILABLE' })
+  const committed = await tools.call('job.import', request, signal()) as Job
   assert.equal(f.backend.jobs.listJobs({}).total, 2)
   assert.equal(f.database.connection.prepare('SELECT count(*) n FROM operation_receipts').get()?.n, 1)
-  f.flag('fail-audit-finish', false)
   const saved = await tools.call('job.import', request, signal()) as Job
+  assert.deepEqual(saved, committed)
   assert.equal(saved.title, request.details.title)
   assert.equal(f.backend.jobs.listJobs({}).total, 2)
-  assert(!JSON.stringify(f.backend.toolAudit.list()).includes('Atomic receipt'))
 })
 
 test('cancelling one pending first-party connection waiter preserves the shared session for another owner', async t => {

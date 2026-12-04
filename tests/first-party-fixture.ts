@@ -1,3 +1,4 @@
+import { createHumanRequests } from '../src/platform/mcp/human-requests'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -14,16 +15,31 @@ import '../src/platform/mcp-server/runtime'
 export async function firstPartyFixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), 'first-party-'))
   const cleanups: (() => void | Promise<void>)[] = [], runCleanups: (() => Promise<void>)[] = []
+  const clientCleanups: (() => void | Promise<void>)[] = []
+  let mcp: ReturnType<typeof createFirstPartyRuntime> | undefined
+  t.after(async () => {
+    const errors: unknown[] = []
+    // External clients must drain before Main shuts down its admission broker.
+    for (const cleanup of [...runCleanups, ...clientCleanups.reverse(), () => mcp?.dispose(), ...cleanups.reverse(),
+      () => rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })]) {
+      try { await cleanup() } catch (error) { errors.push(error) }
+    }
+    if (errors.length) throw new AggregateError(errors, 'First-party fixture cleanup failed')
+  })
   const f = await seed({ after: (cleanup: () => void) => { cleanups.push(cleanup) } }, join(directory, 'database.sqlite'))
   const workspace = new SmartNoteWorkspace(directory, { preferences: () => defaultKnowledgePreferences })
-  await workspace.ready
   cleanups.push(() => workspace.close())
+  await workspace.ready
   const authorityPath = resolve(__dirname, '../src/platform/mcp/memory-authority.js')
   const runtimePath = resolve(__dirname, '../src/platform/mcp-server/runtime.js')
   const compilerPath = resolve(__dirname, '../src/platform/resume-output/compiler.js')
   writeFileSync(join(directory, 'job-agent-mcp.js'), `
 const { existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { consola } = require(${JSON.stringify(require.resolve('consola'))});
+consola.options.throttle = 0;
+consola.options.stdout = process.stderr;
+consola.options.stderr = process.stderr;
 const { StdioServerTransport } = require(${JSON.stringify(require.resolve('@modelcontextprotocol/server/stdio'))});
 const { createServerRuntime } = require(${JSON.stringify(runtimePath)});
 const { compileHTML } = require(${JSON.stringify(compilerPath)});
@@ -42,10 +58,6 @@ void (async () => {
 const authorized = await redeemMemoryLaunch(process.env.JOB_BROWSER_MEMORY_LAUNCH, directory);
 const runtime = createServerRuntime(directory, __dirname, renderer, process.env.JOB_BROWSER_MCP_CALLER, authorized, process.env.JOB_BROWSER_ASK_READ_ONLY === '1');
 await runtime.ready;
-const sink = runtime.backend.toolAudit.sink;
-const start = sink.start.bind(sink), finish = sink.finish.bind(sink);
-sink.start = context => { if (existsSync(marker('fail-audit-start'))) throw new Error('fixture'); return start(context) };
-sink.finish = (...args) => { if (existsSync(marker('fail-audit-finish'))) throw new Error('fixture'); return finish(...args) };
 let closing;
 const close = () => closing ??= runtime.dispose();
 runtime.server.onclose = () => { void close() };
@@ -54,13 +66,17 @@ process.once('SIGTERM', () => { void close() });
 await runtime.server.connect(new StdioServerTransport(process.stdin, process.stdout, { maxBufferSize: 2097152 }));
 })().catch(() => { process.exitCode = 1 });
 `)
-  const mcp = createFirstPartyRuntime(directory, directory)
-  t.after(async () => { for (const close of runCleanups) await close(); await mcp.dispose(); for (const cleanup of cleanups.reverse()) await cleanup(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
-  return { ...f, directory, mcp, workspace,
+  const human = createHumanRequests()
+  cleanups.push(() => human.dispose())
+  mcp = createFirstPartyRuntime(directory, directory, human)
+  await mcp.ready
+  const runtime = mcp
+  let lastRun: Awaited<ReturnType<typeof mcp.openAgentRun>> | undefined
+  return { ...f, directory, mcp: runtime, workspace, human,
     async askRun(signal: AbortSignal, sessionId = 'default', sourceMessageIds: string[] = []) {
-      const run = await mcp.openAgentRun({ agent: 'ask', agentRunId: randomUUID(), sessionId, sourceMessageIds, signal })
-      runCleanups.push(() => run.close().catch(() => {})); return run.tools
-    }, cleanup: (fn: () => void | Promise<void>) => cleanups.push(fn), outputDirectory: join(directory, 'artifacts'),
+      const run = await runtime.openAgentRun({ agent: 'ask', agentRunId: randomUUID(), sessionId, sourceMessageIds, signal })
+      lastRun = run; runCleanups.push(() => run.close().catch(() => {})); return run.tools
+    }, endAskRun: async () => { await lastRun?.close(); lastRun = undefined }, cleanup: (fn: () => void | Promise<void>) => clientCleanups.push(fn), outputDirectory: join(directory, 'artifacts'),
     flag(name: string, on = true) { if (on) writeFileSync(join(directory, name), '1'); else rmSync(join(directory, name), { force: true }) },
     has: (name: string) => existsSync(join(directory, name)),
     outputs: () => existsSync(join(directory, 'output-count')) ? Number(readFileSync(join(directory, 'output-count'), 'utf8')) : 0 }

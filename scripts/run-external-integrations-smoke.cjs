@@ -2,13 +2,13 @@ const { resolve, join } = require('node:path')
 const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs')
 
 if (!process.argv.includes('--runtime')) {
-  const { spawnSync } = require('node:child_process')
+  const { runTestProcess } = require('./test-process.cjs')
   const directory = mkdtempSync(join(require('node:os').tmpdir(), 'job-browser-integrations-'))
   const env = { ...process.env, JOB_BROWSER_SMOKE_DATA: directory, JAB_MODEL_STORE: join(directory, 'managed-models') }
   delete env.JOB_BROWSER_USER_DATA
   delete env.ELECTRON_RUN_AS_NODE
   delete env.ELECTRON_RENDERER_URL
-  const child = spawnSync(require('electron'), [__filename, '--runtime'], { env, stdio: 'inherit', timeout: 60_000, killSignal: 'SIGKILL' })
+  const child = runTestProcess(require('electron'), [__filename, '--runtime'], { env, stdio: 'inherit', timeout: 60_000, killSignal: 'SIGKILL' })
   rmSync(directory, { recursive: true, force: true })
   if (child.error) console.error(child.error.message)
   process.exit(child.status ?? 1)
@@ -39,6 +39,7 @@ app.once('browser-window-created', (_event, window) => {
       writeFileSync(resolve(__dirname, '../.cache', name), (await window.capturePage()).toPNG())
     }
     try {
+      await require('./complete-onboarding.cjs')(window)
       await evaluate("window.browser.navigate('app://settings')")
       await require('./external-mcp-smoke.cjs')({ window, evaluate, waitFor, data, capture })
       const outsider = new BrowserWindow({ show: false, webPreferences: { nodeIntegration: true, contextIsolation: false } })
@@ -46,6 +47,7 @@ app.once('browser-window-created', (_event, window) => {
       for (const channel of ['external-mcp:call', 'external-skills:call']) for (const method of ['reconnect', 'remove']) {
         assert.deepEqual(await outsider.webContents.executeJavaScript(`require('electron').ipcRenderer.invoke(${JSON.stringify(channel)},${JSON.stringify(method)},{})`), { ok: false, error: 'FORBIDDEN' })
       }
+      for (const method of ['list', 'answer', 'cancel']) assert.deepEqual(await outsider.webContents.executeJavaScript(`require('electron').ipcRenderer.invoke('human:call',${JSON.stringify(method)},{})`), { ok: false, error: 'FORBIDDEN' })
       outsider.destroy()
       console.log('External integration runtime smoke passed, including untrusted-frame rejection and bilingual light/dark layouts at 320/640/1200px.')
       app.once('will-quit', () => { clearTimeout(timeout); app.exit(0) })

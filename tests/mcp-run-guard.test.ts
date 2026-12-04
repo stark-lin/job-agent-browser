@@ -15,7 +15,7 @@ import type { AgentModelEvent, AgentToolCall } from '../src/shared/agent'
 import type { ToolDescriptor } from '../src/shared/tools/tool.types'
 const signal = () => new AbortController().signal
 const descriptor = (name: string, write = false): ToolDescriptor => ({ name, mode: write ? 'write' : 'read', risk: write ? 'WRITE' : 'READ', source: { type: 'native' }, tags: [], description: name, inputSchema: { type: 'object' } })
-const freshGuard = () => createRunGuardManager().forRun({ agentRunId: randomUUID(), sessionId: 'test', signal: signal() })
+const freshGuard = () => createRunGuardManager().forRun({ executionRunId: randomUUID(), sessionId: 'test', signal: signal() })
 const output = (value: unknown) => ({ content: [], structuredContent: value as Record<string, string> })
 const batch = (calls: AgentToolCall[]): AgentModelEvent[] => [...calls.map(call => ({ type: 'tool_call.ready' as const, call })), { type: 'completed', response: { content: '', toolCalls: calls } }]
 
@@ -30,7 +30,7 @@ test('archive confirmation, canonical arguments, conflict, duplicate and repeate
   const snapshot = tools.getRunGuardSnapshot()!
   assert.equal(snapshot.executed, false); assert.equal(snapshot.status, 'BLOCKED'); assert.equal(snapshot.calls, 4)
   assert.equal(snapshot.executedCalls, 1); assert.equal(snapshot.rejections, 3)
-  assert.equal(f.backend.toolAudit.list().filter(r => r.tool_name === 'job.set_archived' && r.phase === 'START').length, 1)
+
   assert(f.backend.jobs.getJob({ id: f.job.id }).archivedAt)
   await run.close()
   await assert.rejects(tools.call('job.list', {}, signal()))
@@ -45,6 +45,8 @@ test('same-Run concurrent writes serialize, while different Runs do not inherit 
   assert.equal(results[0].status, 'fulfilled'); assert.equal(results[1].status, 'rejected')
   assert(f.backend.jobs.getJob({ id: f.job.id }).archivedAt)
   await tools.call('job.get', { id: f.job.id }, signal())
+  await assert.rejects(f.askRun(signal(), 'independent'), { code: 'TOOL_BUSY' })
+  await f.endAskRun()
   const other = await f.askRun(signal(), 'independent')
   await other.call('job.set_archived', { id: f.job.id, archived: false }, signal())
   assert.equal(f.backend.jobs.getJob({ id: f.job.id }).archivedAt, null)
@@ -119,13 +121,13 @@ for (const mode of ['archive', 'read'] as const) test(`Pi ${mode} circuit break 
   const input = { requestId: randomUUID(), message: 'Run guard regression', choice: { providerId: 'fixture', modelId: 'test' } }, ids = tasks.start(1, input, () => {})
   assert.deepEqual(tasks.start(1, input, () => {}), ids)
   for (let i = 0; i < 500 && tasks.getRun(1, { runId: ids.runId }).run.state === 'running'; i++) await new Promise(r => setTimeout(r, 10))
-  const snapshot = f.backend.chats.snapshot(ids.runId), tools = snapshot.items.filter(i => i.content.type === 'tool_call' && !i.content.toolName.startsWith('tool.'))
+  const snapshot = f.backend.chats.snapshot(ids.runId), tools = snapshot.items.filter(i => i.content.type === 'tool_call' && !i.content.toolName.startsWith('scope.'))
   assert.equal(snapshot.run.error, 'TOOL_GUARD_TERMINATED'); assert.equal(requests, mode === 'read' ? 2 : 1); assert.equal(tools.length, mode === 'read' ? 5 : 4)
   assert(tools.every(i => i.state !== 'uncertain'))
   const last = tools.at(-1)!
   assert(last.content.type === 'tool_call' && last.content.guard?.status === 'BLOCKED')
   assert.equal(last.state, mode === 'read' ? 'completed' : 'failed')
-  assert.equal(f.backend.toolAudit.list().filter(r => r.phase === 'START' && r.tool_name === 'job.set_archived').length, mode === 'archive' ? 1 : 0)
+
   assert.equal(Boolean(f.backend.jobs.getJob({ id: f.job.id }).archivedAt), mode === 'archive')
   assert(!JSON.stringify(snapshot).includes('jabRunGrant'))
   f.backend.chats.deleteSession(ids.sessionId)
@@ -140,13 +142,13 @@ for (const recovery of ['warning-answer', 'answer', 'source', 'discovery'] as co
     if (requests === 1) {
       const calls: AgentToolCall[] = [...reads, ...(recovery === 'warning-answer' ? [] : [
         { id: 'skip-write', name: 'application.add_note', arguments: { jobId: f.job.id, requestId: randomUUID(), text: 'Never execute this note' } },
-        { id: 'skip-search', name: 'tool.search', arguments: { query: 'notes' } }
+        { id: 'skip-search', name: 'scope.job', arguments: {} }
       ])]
       yield* batch(calls); return
     }
     assert(input.messages.some(m => m.role === 'tool' && m.content.includes('RunGuard guidance:')))
     if (requests === 2 && recovery === 'source') { yield* batch([{ id: 'fresh-source', name: 'profile.list', arguments: {} }]); return }
-    if (requests === 2 && recovery === 'discovery') { yield* batch([{ id: 'discover-source', name: 'tool.search', arguments: { query: 'profile' } }]); return }
+    if (requests === 2 && recovery === 'discovery') { yield* batch([{ id: 'discover-source', name: 'scope.profile', arguments: {} }]); return }
     if (requests === 3 && recovery === 'discovery') { yield* batch([{ id: 'fresh-source', name: 'profile.list', arguments: {} }]); return }
     yield { type: 'content.delta', text: 'Confirmed information is sufficient.' }
     yield { type: 'completed', response: { content: 'Confirmed information is sufficient.', toolCalls: [] } }
@@ -157,7 +159,7 @@ for (const recovery of ['warning-answer', 'answer', 'source', 'discovery'] as co
   assert.equal(snapshot.run.state, 'completed', snapshot.run.error ?? '')
   assert.equal(snapshot.run.writeStarted, false)
   assert(!snapshot.items.some(i => i.content.type === 'tool_call' && ['application.add_note'].includes(i.content.toolName)))
-  assert(!f.backend.toolAudit.list().some(row => row.phase === 'START' && row.tool_name === 'application.add_note'))
+
   const completed = snapshot.items.filter(i => i.content.type === 'tool_call' && i.content.toolName === 'job.list')
   assert.equal(completed.length, reads.length)
   assert(completed.every(i => i.content.type === 'tool_call' && i.state === 'completed' && i.content.result && i.content.guard?.executed))
@@ -181,7 +183,6 @@ test('real stdio stops a 62-call Recall loop with changing queries after five ex
     } else await assert.rejects(attempt(), { code: 'TOOL_GUARD_TERMINATED' })
   }
   assert.equal(tools.getRunGuardSnapshot()?.executedCalls, 5)
-  assert.equal(f.backend.toolAudit.list().filter(r => r.phase === 'START' && r.tool_name === 'memory.recall').length, 5)
 })
 
 test('schema failures do not consume Guard state; tool-specific large inputs and bound child views retain their contracts', async t => {
@@ -194,12 +195,12 @@ test('schema failures do not consume Guard state; tool-specific large inputs and
   const child = tools.view(['memory.write', 'memory.read'])
   await child.call('memory.write', { path: 'bound.md', content: 'Source-bound child view', expectedRevision: null }, signal())
   assert.equal((await child.call('memory.read', { path: 'bound.md' }, signal()) as { content: string }).content, 'Source-bound child view')
-  assert.equal(child.getRunGuardSnapshot()?.agentRunId, tools.getRunGuardSnapshot()?.agentRunId)
+  assert.equal(child.getRunGuardSnapshot()?.executionRunId, tools.getRunGuardSnapshot()?.executionRunId)
 })
 
 test('Run cancellation fences queued dispatch and session retirement cannot revive an old Run', async t => {
   const controller = new AbortController(), manager = createRunGuardManager(), id = randomUUID()
-  const guard = manager.forRun({ agentRunId: id, sessionId: 'cancel', signal: controller.signal })
+  const guard = manager.forRun({ executionRunId: id, sessionId: 'cancel', signal: controller.signal })
   let release!: () => void, began!: () => void
   const started = new Promise<void>(r => { began = r }), ready = new Promise<void>(r => { release = r })
   const first = guard.execute(descriptor('unknown.read'), {}, signal(), async () => { began(); await ready; return output({}) })
@@ -207,7 +208,7 @@ test('Run cancellation fences queued dispatch and session retirement cannot revi
   const second = guard.execute(descriptor('unknown.read'), {}, signal(), async () => assert.fail('cancelled queued dispatch'))
   const rejected = assert.rejects(second, { code: 'TOOL_CANCELLED' })
   controller.abort(); release(); await first; await rejected; await manager.close(id)
-  assert.throws(() => manager.forRun({ agentRunId: id, sessionId: 'cancel', signal: controller.signal }), { code: 'TOOL_CANCELLED' })
+  assert.throws(() => manager.forRun({ executionRunId: id, sessionId: 'cancel', signal: controller.signal }), { code: 'TOOL_CANCELLED' })
   const f = await firstPartyFixture(t), run = await f.mcp.openAgentRun({ agent: 'ask', agentRunId: randomUUID(), sessionId: 'retire', sourceMessageIds: [], signal: signal() })
   await run.tools.close()
   await assert.rejects(run.close(), { code: 'TOOL_UNAVAILABLE' })
@@ -226,7 +227,7 @@ for (const ending of ['blocked', 'fresh-evidence', 'same-batch'] as const) test(
     input.onRequestPrepared?.({ providerId: 'fixture', modelId: 'test', preparedAt: 'now', tools: toolSnapshot(input.tools) })
     const system = input.messages.find(message => message.role === 'system')?.content ?? ''
     switch (++requests) {
-      case 1: yield* batch([{ id: 'discover-1', name: 'tool.activate', arguments: { names: ['profile.list', 'job.list', 'application.add_note'] } }]); return
+      case 1: yield* batch(['profile', 'job'].map(domain => ({ id: `discover-${domain}`, name: `scope.${domain}`, arguments: {} }))); return
       case 2: yield* batch([read('first'), read('repeat-1'), read('repeat-2'), ...(ending === 'same-batch' ? [read('fresh', 'job.list')] : [])]); return
       case 3:
         if (ending === 'same-batch') {
@@ -235,7 +236,7 @@ for (const ending of ['blocked', 'fresh-evidence', 'same-batch'] as const) test(
           yield { type: 'completed', response: { content: 'Fresh evidence in this batch.', toolCalls: [] } }; return
         }
         assert.match(system, /Runtime RunGuard warning:/)
-        yield* batch([{ id: 'reactivate', name: 'tool.activate', arguments: { names: ['profile.list'] } }]); return
+        yield* batch([{ id: 'reactivate', name: 'scope.profile', arguments: {} }]); return
       case 4:
         assert.match(system, /Runtime RunGuard warning:/)
         yield* batch([read('repeat-3'), skip]); return
@@ -272,7 +273,7 @@ for (const ending of ['blocked', 'fresh-evidence', 'same-batch'] as const) test(
   assert.deepEqual(cycles.map(c => c.modelRequestOrdinal), cycles.map(c => c.index))
   assert.equal(requests, ending === 'blocked' ? 5 : 6)
   assert.equal(snapshot.run.writeStarted, false)
-  assert(!f.backend.toolAudit.list().some(row => row.phase === 'START' && row.tool_name === 'application.add_note'))
+
   if (ending === 'blocked') {
     assert.equal(snapshot.run.error, 'TOOL_GUARD_TERMINATED')
     assert.equal(cycles.at(-1)?.reason, 'NO_PROGRESS_LOOP')

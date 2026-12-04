@@ -1,3 +1,5 @@
+import { createHumanBridge } from './human-bridge'
+import { HUMAN_CALL, HUMAN_CHANGED } from '../human-contract'
 import { createKnowledgeBridge } from './knowledge-bridge'
 import { KNOWLEDGE_CALL, KNOWLEDGE_CHANGED, KNOWLEDGE_FLUSH, KNOWLEDGE_FLUSHED } from '../knowledge-contract'
 import { createAskAgentBridge } from './ask-agent-bridge'
@@ -14,7 +16,7 @@ import { createResumeBridge } from './resume-bridge'
 import { RESUME_CALL, RESUME_EVENT, type ResumeEvent } from '../resume-contract'
 import { createDataBridge } from './data-bridge'
 import { DATA_CALL } from '../../../shared/ipc'
-import { AI_START, AI_CANCEL, AI_EVENT, AI_MODELS, type AIEvent } from '../../../shared/ai'
+import { AI_START, AI_CANCEL, AI_EVENT, AI_MODELS, AI_SAVE_CONNECTION, type AIEvent } from '../../../shared/ai'
 import { createAIBridge } from './ai-bridge'
 import type { JobImportAPI, JobImportEvent } from '../job-import-contract'
 import { JOB_IMPORT_START, JOB_IMPORT_CANCEL, JOB_IMPORT_EVENT, JOB_IMPORT_RETRY, JOB_IMPORT_SELECT, JOB_IMPORT_SAVE, JOB_IMPORT_GET } from '../../../shared/job-import'
@@ -105,7 +107,7 @@ const profileImport: ProfileImportAPI = {
 contextBridge.exposeInMainWorld('profileImport', profileImport)
 contextBridge.exposeInMainWorld('data', createDataBridge((group, method, input) => ipcRenderer.invoke(DATA_CALL, group, method, input)))
 contextBridge.exposeInMainWorld('ai', createAIBridge(
-  (operation, input) => ipcRenderer.invoke(operation === 'start' ? AI_START : operation === 'models' ? AI_MODELS : AI_CANCEL, input),
+  (operation, input) => ipcRenderer.invoke({ start: AI_START, models: AI_MODELS, cancel: AI_CANCEL, saveConnection: AI_SAVE_CONNECTION }[operation], input),
   callback => {
     const listener = (_event: Electron.IpcRendererEvent, message: AIEvent) => callback(message)
     ipcRenderer.on(AI_EVENT, listener)
@@ -134,3 +136,9 @@ contextBridge.exposeInMainWorld('askAgent', createAskAgentBridge((method, input)
 const knowledgeFlushHandlers = new Set<()=>Promise<boolean>>()
 ipcRenderer.on(KNOWLEDGE_FLUSH, (_event:Electron.IpcRendererEvent,id:string)=>{void Promise.all([...knowledgeFlushHandlers].map(flush=>flush())).then(results=>ipcRenderer.send(KNOWLEDGE_FLUSHED,id,results.every(Boolean))).catch(()=>ipcRenderer.send(KNOWLEDGE_FLUSHED,id,false))})
 contextBridge.exposeInMainWorld('knowledge', createKnowledgeBridge((method,input)=>ipcRenderer.invoke(KNOWLEDGE_CALL,method,input),callback=>{const listener=()=>callback();ipcRenderer.on(KNOWLEDGE_CHANGED,listener);return()=>ipcRenderer.removeListener(KNOWLEDGE_CHANGED,listener)},callback=>{knowledgeFlushHandlers.add(callback);return()=>knowledgeFlushHandlers.delete(callback)}))
+
+contextBridge.exposeInMainWorld('human', createHumanBridge((method, input) => ipcRenderer.invoke(HUMAN_CALL, method, input), callback => {
+  const listener = () => callback()
+  ipcRenderer.on(HUMAN_CHANGED, listener)
+  return () => ipcRenderer.removeListener(HUMAN_CHANGED, listener)
+}))

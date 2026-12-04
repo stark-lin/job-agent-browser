@@ -35,7 +35,7 @@ globalThis.fetch = async (url, options) => {
   }
   return new Response(Readable.toWeb(createReadStream(join(seed, path))))
 }
-const deadline = setTimeout(() => { console.error('Model runtime timed out'); app.exit(1) }, 170000)
+const deadline = setTimeout(() => { console.error('Model runtime timed out'); app.exit(1) }, 55000)
 let selected = false
 app.on('browser-window-created', (_event, window) => {
   if (selected) return
@@ -55,6 +55,7 @@ app.on('browser-window-created', (_event, window) => {
       await evaluate(`(${selector}).click()`)
     }
     try {
+      await require('./complete-onboarding.cjs')(window)
       console.log('Model fixture: renderer loaded')
       await wait(() => state('missing'), 'missing model')
       assert((await call('write', { path: 'model-smoke.md', content: '# Work\nTrip.com offers relatively flexible working conditions.', expectedRevision: null })).ok)

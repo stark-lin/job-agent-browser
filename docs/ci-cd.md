@@ -14,7 +14,19 @@ Feature branches use `codex/` and integrate into `dev`. Promote `dev` to `main` 
 
 [Validation](../.github/workflows/validate.yml) pins Node 24.22.1 and runs on `macos-15` ARM64. It installs Electron explicitly, runs `check`, release-script tests, model-free npm content validation and built smokes for Electron, Knowledge, Ask AI, Smart Paste, Resume and external integration. Ordinary validation requires no model download. [Scope detection](../scripts/ci-scope.cjs) adds native/package validation for affected source, dependencies, resources, packaging and workflows.
 
-The [Electron smoke](../scripts/smoke.cjs) logs uncaught Main exceptions and exits immediately, avoiding a blocking error dialog in unattended runs. Its [AI fixture](../scripts/ai-smoke.cjs) serves model discovery, runtime context metadata and streaming completions; Ask verifies the fixture's deployed context before inference. The dedicated [Smart Paste and Banner smoke](../scripts/smart-paste-smoke.cjs) runs before the general Electron smoke.
+[Test execution](../scripts/test-process.cjs) runs each unit/release test file in its own process with a 60-second parent deadline plus Node's 60-second test timeout. A timeout kills the test process with SIGKILL, names the file, fails the suite and allows later files to run; it also catches blocked event loops, hanging cleanup and leaked handles after assertions finish. [Deadline regression tests](../tests/test-process.test.cjs) exercise each hang mode.
+
+Runtime smoke stages use the same parent guard with at most 60 seconds each (some use shorter limits), including MCP and packaged runtime verification. npm installation/reinstallation is setup work with a separate five-minute budget; model preparation and packaging retain their workflow limits.
+
+The [npm smoke command helper](../scripts/npm-runtime-smoke.cjs) captures UTF-8 stdout by default for CLI version checks and `doctor` JSON parsing; GUI/runtime stages explicitly inherit console output. [Distribution regression tests](../tests/npm-distribution.test.cjs) verify output capture through the bounded runner.
+
+[Real MCP fixtures](../tests/first-party-fixture.ts) register cleanup before startup, drain external clients before Main's admission broker and attempt remaining cleanup after an error; [parity tests](../tests/resume-runtime-parity.test.ts) verify a deliberately failed test exits and removes its temporary data.
+
+Electron setup in validation and native packaging, local `electron:install`/`predev`, and clean npm installation/reinstallation uses one [shared installer](../scripts/install-electron.cjs). It initializes the official module in fresh Node processes and retries transient HTTP 408/429/5xx, network failures and process timeouts up to three attempts, with a two-minute timeout each and 10/20-second backoff. Downloader diagnostics and checksum verification remain enabled. Missing assets, permissions and checksum mismatches fail immediately; exhausted retries remain fatal. Runtime assertions are not retried ([regression tests](../tests/npm-distribution.test.cjs)).
+
+Both workflows set `electron_config_cache` to `.cache/electron` in the workspace and cache official download archives by runner OS/architecture and lockfile hash. npm clean installations reuse that archive cache through the official downloader; node_modules and extracted checkout binaries are not copied.
+
+The [Electron smoke](../scripts/smoke.cjs) logs uncaught Main exceptions and exits immediately, avoiding a blocking error dialog in unattended runs. Its [AI fixture](../scripts/ai-smoke.cjs) serves model discovery, runtime context metadata and streaming completions; Ask verifies the fixture's deployed context before inference. The dedicated [Smart Paste and Banner smoke](../scripts/smart-paste-smoke.cjs) runs before the general Electron smoke. Its replacement iframe fixture commits before delivering its form; the smoke waits for the complete document and target field before reading or filling it, independently of Agent cancellation.
 
 [Packaging](../.github/workflows/package.yml) has two jobs: Full DMG with verified offline Seed/inference, and a model-free npm tarball with a clean installation/runtime smoke. Both use the same release metadata. No cross-architecture result is accepted. Windows, Linux and macOS x64 remain **Scaffolded**, outside publication.
 
@@ -28,7 +40,7 @@ The [base builder](../electron-builder.yml) produces Minimal desktop apps; [Full
 
 ```sh
 npm ci
-npx --no-install install-electron
+npm run electron:install
 npm run check
 npm run test:release
 npm run model:prepare
@@ -49,6 +61,8 @@ npm run release:npm:check
 [Content validation](../scripts/verify-npm-package.cjs) rejects symlinks, model weights, databases, secrets, caches, fixtures and installers, checks package metadata and consumer README/license contents (including the packed bytes), packs the directory, and records tarball SHA256/SHA512, size, version, commit and verification status in `dist/npm-artifacts/manifest.json`. npm files remain separate from the desktop-only `release/publish/` set.
 
 [Clean-install smoke](../scripts/npm-runtime-smoke.cjs) installs the tarball outside the checkout, initializes Electron through its official module, verifies resolved direct versions, version/doctor, real GUI/Preload/model controls, explicit `jab mcp` after Main initializes storage, rejection of unfinished workspace startup, absence of external Memory tools, missing-model retrieval, HTML/PDF and uninstall/reinstall persistence. With prepared test weights, real revision bytes/checksums and fixture transport exercise GUI offline failure, cancellation/reuse, immediate cross-language indexing and removal; release CI requires this semantic gate. Only a successful smoke marks the manifest runtime-verified. These checks establish current-host operation; clean-user OS identity remains a separate release gate.
+
+The model GUI fixture brings its section-card and onboarding helpers into the temporary install directory ([regression tests](../tests/npm-distribution.test.cjs)).
 
 [CLI](../packages/npm/bin/jab.cjs) exposes GUI, version, doctor and MCP; [consumer guide](../packages/npm/README.md) owns usage. Electron first-run initialization is separate from optional model installation ([official installation behavior](https://www.electronjs.org/docs/latest/tutorial/installation)). npm/DMG share the default JAB user-data directory, as explicitly selected for this release. Do not run both against it concurrently; credential compatibility is unverified and decrypt failures do not reset secrets.
 

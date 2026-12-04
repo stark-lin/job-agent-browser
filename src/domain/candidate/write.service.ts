@@ -6,7 +6,7 @@ import * as v from '../common/validation'
 import { profileDetails, itemDetails, factDetails, importContact, importItemDetails, importFactDetails, contactLink, validateItemDates } from './candidate.validation'
 import { assertParent } from './item.service'
 
-const profileKeys = ['name', 'email', 'phone', 'location', 'links', 'introduction']
+const profileKeys = ['title', 'name', 'email', 'phone', 'location', 'links', 'introduction']
 const itemKeys = ['title', 'organization', 'role', 'location', 'startDate', 'endDate', 'summary', 'sortOrder', 'metadata', 'parentItemId']
 const factKeys = ['kind', 'content', 'tags', 'profileItemId']
 function patch(keys: string[]): v.Parser<Record<string, unknown>> {
@@ -25,7 +25,7 @@ const same = (a: object, b: object) => Object.entries(b).every(([key, value]) =>
 /** MCP commands own a single business transaction; never wrap another service transaction. */
 export function createProfileWriteService(repo: CandidateRepository, tx: UnitOfWork, runtime: Runtime, receipts: OperationReceipts) {
   function write<T extends { requestId: string }, R extends { id: string }>(name: string, target: TargetType, input: unknown, parse: v.Parser<T>, operation: (args: T) => R) {
-    return tx.write({ event: name.toUpperCase().replace(/[.]/g, '_'), action: name.includes('create') || name.includes('add_') ? 'CREATE' : 'UPDATE', target }, () => {
+    return tx.write(() => {
       const args = parse(input)
       return withReceipt(receipts, name, args.requestId, args, target, () => operation(args))
     })
@@ -38,10 +38,10 @@ export function createProfileWriteService(repo: CandidateRepository, tx: UnitOfW
   const result = <T extends { id: string }>(profileId: string, record: T) => ({ ...record, revision: repo.getProfile(profileId).revision })
   return {
     create(input: unknown) {
-      return tx.write({ event: 'PROFILE_CREATE', action: 'CREATE', target: 'profile' }, () => {
+      return tx.write(() => {
         const args = v.object({ requestId: v.id, details: profileDetails })(input)
         return withReceipt(receipts, 'profile.create', args.requestId, args, 'profile', () => {
-          const profile = { ...args.details, id: runtime.id(), updatedAt: runtime.now(), revision: 1 }
+          const profile = { ...args.details, title: args.details.title || args.details.name || 'Profile', id: runtime.id(), updatedAt: runtime.now(), revision: 1 }
           repo.insertProfile(profile)
           return profile
         })
@@ -53,7 +53,9 @@ export function createProfileWriteService(repo: CandidateRepository, tx: UnitOfW
         const current = check(args.id, args.expectedRevision)
         if (Object.hasOwn(args.changes, 'name')) v.text(300, 1)(args.changes.name)
         if (Object.hasOwn(args.changes, 'links')) v.array(contactLink, 20)(args.changes.links)
-        const details = importContact({ ...pick(current, profileKeys), ...args.changes })
+        const { title: _title, ...contact } = pick(current, profileKeys)
+        const { title: changedTitle, ...changes } = args.changes
+        const details = { ...importContact({ ...contact, ...changes }), title: changedTitle === undefined ? current.title : v.text(300)(changedTitle) }
         if (!same(current, details)) repo.saveProfile({ ...current, ...details, updatedAt: runtime.now() })
         return repo.getProfile(current.id)
       })

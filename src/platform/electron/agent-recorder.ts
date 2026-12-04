@@ -1,3 +1,4 @@
+import { consola } from 'consola'
 import type { AgentRunEvent, AgentItem, AgentSnapshot, ChatRunState } from '../../domain/chat/chat.types'
 import type { ChatRecorder } from '../database/repositories/chats'
 import type { AgentCompletion } from '../agent/engine'
@@ -34,7 +35,6 @@ export function createAgentRecorder<S extends string | null>(repo: ChatRecorder,
       if (event.type === 'cycle.started') { repo.startCycle(snapshot.run.id, event.index, event.startedAt); return }
       if (event.type === 'cycle.settled') { repo.settleCycle(snapshot.run.id, event.index, event.status, event.reason, event.finishedAt); return }
       if (event.type === 'model.request.prepared') { repo.saveModelRequest(snapshot.run.id, event.request, event.cycleIndex); return }
-      if (event.type === 'model.request.activation') { repo.saveActivationDiagnostic(snapshot.run.id, event.activation); return }
       if (event.type === 'model.completed') {
         repo.saveProviderResponse(snapshot.run.id, { ...event.response,
           toolCalls: event.response.toolCalls.map(call => ({ ...call, arguments: redactTranscript(call.arguments) })) }, snapshot.items.at(-1)?.sequence ?? 0, event.cycleIndex)
@@ -81,6 +81,11 @@ export function createAgentRecorder<S extends string | null>(repo: ChatRecorder,
       }
       Object.assign(terminal.run, { state, error, finishedAt, runtimeStatus: 'idle', eventSequence: terminal.run.eventSequence + pending.length + 1 })
       repo.finish(terminal, state === 'cancelled' ? 'USER_CANCELLED' : state === 'failed' || state === 'interrupted' ? cycleFailureReason ?? error : null)
+      try {
+        if (state === 'completed') consola.success('[AGENT] run.completed')
+        else if (state === 'cancelled' || state === 'interrupted') consola.warn(`[AGENT] run.${state}`)
+        else consola.error('[AGENT] run.failed')
+      } catch { /* Terminal persistence is independent of diagnostic output. */ }
       const sequence = snapshot.run.eventSequence
       Object.assign(snapshot, terminal)
       pending.forEach((item, index) => send({ type: 'item.failed', item: structuredClone(item), sessionId: item.sessionId, runId: item.runId, eventSequence: sequence + index + 1 }))

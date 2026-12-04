@@ -32,9 +32,15 @@ module.exports = async function smartPasteSmoke({ window, call, read, active, ev
   const server = createServer((request, response) => {
     if (request.method === 'GET') {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      response.end(`<!doctype html><title>Form fixture</title>${fields}
+      response.write('<!doctype html><title>Form fixture</title>')
+      const complete = () => response.end(`${fields}
         ${request.url.startsWith('/frame') ? '' : `<iframe id="same" src="${origin}/frame-same" style="width:420px;height:240px"></iframe>
         <iframe id="cross" src="${crossOrigin}/frame-cross?token=hidden" style="width:420px;height:240px"></iframe>`}`)
+      if (request.url === '/frame-replaced') {
+        // Commit the new document before its fields arrive, as on a slower CI runner.
+        const timer = setTimeout(complete, 1000)
+        response.once('close', () => clearTimeout(timer))
+      } else complete()
       return
     }
     let body = ''
@@ -131,8 +137,8 @@ module.exports = async function smartPasteSmoke({ window, call, read, active, ev
     await applyDraft('Saved from UI')
     await evaluate(`document.querySelector(${JSON.stringify(settingsSelector)}).requestSubmit()`)
     await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(settingsSelector)}).textContent.includes('Changes saved.')`), 'Smart Paste Settings saved')
-    const ai = { providers: [{ id: model, name: 'Smart Paste fixture', baseURL: origin, requiresKey: false, models: [model],
-      defaultModel: model, capabilities: { [model]: { contextWindow: 65536, maxOutputTokens: 8192, source: 'manual', verified: true } } }],
+    const ai = { providers: [{ id: model, name: 'Smart Paste fixture', baseURL: origin, models: [model],
+      overrides: { [model]: { contextWindow: 65536, maxOutputTokens: 8192 } } }],
     default: { providerId: model, modelId: model } }
     assert((await data('settings', 'savePreferences', { ai, theme: 'light', mailbox: { provider: 'custom', url: 'https://smart-paste.fixture.invalid/inbox' } })).ok)
     assert((await setConfig('Original title', 'First prompt.')).ok)
@@ -156,10 +162,10 @@ module.exports = async function smartPasteSmoke({ window, call, read, active, ev
       if (input.messages.some(message => message.role === 'tool')) { final = () => finish(response, 'Answer'); return }
       response.write(delta({ reasoning_content: 'Internal reasoning' }))
       response.write(delta({ content: 'Temporary' }))
-      const activate = input.tools.find(tool => tool.function.description.startsWith('[tool.activate] '))
+      const activate = input.tools.find(tool => tool.function.description.startsWith('[scope.profile] '))
       assert(activate)
       tools = () => response.end(delta({ tool_calls: [{ index: 0, id: 'tool-preamble', type: 'function', function: {
-        name: activate.function.name, arguments: JSON.stringify({ names: ['profile.list'] })
+        name: activate.function.name, arguments: '{}'
       } }] }, 'tool_calls') + 'data: [DONE]\n\n')
     }
     const current = active(await read()).targetId
@@ -255,8 +261,13 @@ module.exports = async function smartPasteSmoke({ window, call, read, active, ev
     await mainFrame.executeJavaScript(`document.querySelector('#same').src = ${JSON.stringify(origin + '/frame-replaced')}`)
     await endActive()
     await waitBanner('Stopped filling')
-    const replaced = mainFrame.frames.find(frame => frame.url.includes('frame-replaced'))
-    assert(replaced)
+    // Run cancellation and a matching frame URL do not imply that the new DOM has loaded.
+    let replaced
+    await waitFor(async () => {
+      replaced = mainFrame.frames.find(frame => frame.url === origin + '/frame-replaced')
+      return replaced && !replaced.detached && !replaced.isDestroyed() && await replaced.executeJavaScript(
+        'document.readyState === "complete" && !!document.querySelector("#field")')
+    }, 'replacement iframe form loaded')
     assert.equal(await value(replaced), 'left OLD right')
 
     await choose(page, '#field', replaced, '#same')

@@ -1,8 +1,11 @@
 # Job Agent Browser
 
-面向求职的本地优先桌面工作空间。状态：React 导航、Browser/Inbox、设置、流式 AI、SQLite/审计、个人资料编辑/PDF 导入、职位采集/申请及包含 HTML/PDF 的 Resume V3 均**已实现**。智能笔记已实现；更多产品流程仍为**规划**。
+面向求职的本地优先桌面工作空间。状态：React 导航、Browser/Inbox、设置、流式 AI、SQLite、个人资料编辑/PDF 导入、职位采集/申请及包含 HTML/PDF 的 Resume V3 均**已实现**。智能笔记已实现；更多产品流程仍为**规划**。
 
 语言：简体中文 · [English](README.md)
+
+
+外部 MCP 业务执行现要求 JAB Main 在线，并使用 `run.begin`、每次调用的 `executionRunId` 及 `run.end`，详见[执行协议](docs/mcp-architecture.zh-CN.md#执行身份与外部协议)。Profile UI 支持独立标题和导入确认后保留的不可变结构化快照，详见[数据规则](docs/data-architecture.zh-CN.md#工作履历与人工确认基准)。
 
 ## 快速开始
 
@@ -40,6 +43,7 @@ JOB_BROWSER_USER_DATA=/tmp/job-agent-browser-resume-v1 npm run dev
 npm run check
 npm run test:smoke
 npm run test:theme
+npm run test:onboarding
 npm run test:jobs
 npm run test:mcp
 npm run test:mcp-server
@@ -55,7 +59,7 @@ npm run release:npm:check
 
 `test:mcp` 验证现有 MCP Client 运行时。`test:mcp-server` 验证 Job/Application/Resume 公共能力、运行时一致性及构建后的 Node stdio Server，使用临时存储和真实 Electron HTML/PDF 输出。两种运行时 smoke 均纳入 `check`；Server PDF 验证需要图形桌面。见 [MCP 架构](docs/mcp-architecture.zh-CN.md)。
 
-`test:integrations` 构建并使用临时配置目录验证外部 Agent 的 MCP/Skills 接入、重新连接、确认后的单项/全部删除、过期版本、可信 IPC 以及双语响应式主题，需要图形桌面。
+`test:onboarding` 使用本地夹具和临时数据验证初始化、模型发现和共享连接表单、资料保存与进程重启。`test:integrations` 构建并使用临时配置目录验证外部 Agent 的 MCP/Skills 接入、重新连接、确认后的单项/全部删除、过期版本、可信 IPC 以及双语响应式主题，需要图形桌面。
 
 `test:agent` 组合 Agent/溯源/数据库测试及真实 Electron UI 和多页 PDF 样本，使用临时 userData 与本地兼容模型服务。`test:profile` 独立验证 Profile 编辑/导入及双语布局，均不依赖付费模型。[CI](docs/ci-cd.zh-CN.md)覆盖 macOS arm64 发布目标的 PDF 渲染；真实 Provider 兼容性及 CI 之外的干净机器行为仍未验证。Resume V3 原地升级 v18，详见[升级与恢复](docs/data-architecture.zh-CN.md#三生成成品与删除)。
 
@@ -95,9 +99,9 @@ npm 构建在 `dist/npm-artifacts/` 下生成不含模型的 tarball，使用精
 | [当前架构](docs/architecture.zh-CN.md) · [English](docs/architecture.md) | 已实现的运行架构、安全边界与限制 |
 | [产品架构](docs/product-architecture.zh-CN.md) · [English](docs/product-architecture.md) | 规划范围、入口与交付顺序 |
 | [代码架构](docs/code-architecture.zh-CN.md) · [English](docs/code-architecture.md) | 目标组织、依赖边界与迁移约束 |
-| [V1 数据架构与 API](docs/data-architecture.zh-CN.md) · [English](docs/data-architecture.md) | 已实现实体、事务、审计隐私、删除规则及业务 API |
+| [V1 数据架构与 API](docs/data-architecture.zh-CN.md) · [English](docs/data-architecture.md) | 已实现实体、事务、终端诊断、删除规则及业务 API |
 | [Ask AI Agent 运行时](docs/agent-runtime.zh-CN.md) · [English](docs/agent-runtime.md) | 单 Prompt 执行、Cycle 状态与收尾规则 |
-| [工具与 MCP 运行时](docs/mcp-architecture.zh-CN.md) · [English](docs/mcp-architecture.md) | 受限工具、带审计能力绑定、stdio 接入及生命周期 |
+| [工具与 MCP 运行时](docs/mcp-architecture.zh-CN.md) · [English](docs/mcp-architecture.md) | 受限工具、受保护能力绑定、stdio 接入及生命周期 |
 | [职位采集 Skill](skills/capture-job/SKILL.zh-CN.md) · [English](skills/capture-job/SKILL.md) | 宿主理解资料后通过 MCP 保存结构化结果 |
 | [申请管理 Skill](skills/manage-applications/SKILL.zh-CN.md) · [English](skills/manage-applications/SKILL.md) | 状态、备注、本地事件、详情及归档流程 |
 | [Resume Skill](skills/tailor-resume/SKILL.zh-CN.md) · [English](skills/tailor-resume/SKILL.md) | 通过 MCP 按证据生成简历及重编译已保存简历 |
@@ -108,4 +112,4 @@ npm 构建在 `dist/npm-artifacts/` 下生成不含模型的 tarball，使用精
 
 ## 智能笔记知识库
 
-Smart Note 在同一编辑器与 Git 仓库中容纳 Knowledge 和置顶 Memory 文件夹，提供隔离检索/历史/恢复、经确认的远程同步及 Ask AI Agent 自主管理记忆。Ask AI 需要经过核验且至少为 65,536 Tokens 的实际模型窗口；未知部署限制需在 Settings 配置。见[运行时](docs/architecture.zh-CN.md)、[存储](docs/data-architecture.zh-CN.md)、[MCP 权限](docs/mcp-architecture.zh-CN.md)及 [UI 规则](docs/design-system.zh-CN.md)。
+Smart Note 在同一编辑器与 Git 仓库中容纳 Knowledge 和置顶 Memory 文件夹，提供隔离检索/历史/恢复、经确认的远程同步及 Ask AI Agent 自主管理记忆。Ask AI 按有效窗口分配预算，未知时使用 131,072 上下文 Tokens。见[运行时](docs/architecture.zh-CN.md)、[存储](docs/data-architecture.zh-CN.md)、[MCP 权限](docs/mcp-architecture.zh-CN.md)及 [UI 规则](docs/design-system.zh-CN.md)。

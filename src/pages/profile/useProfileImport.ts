@@ -5,9 +5,9 @@ import type { ApplyImport, ImportDraft } from '../../domain/candidate/import.typ
 import type { Profile } from '../../domain/candidate/candidate.types'
 import type { ImportEvent, ImportTask, PdfSelection } from '../../platform/electron/profile-import-contract'
 import { revealSectionCards } from '../../shared/ui'
-import { importError, importSelection, savedSelection } from './import-state'
+import { importError, importSelection } from './import-state'
 
-export function useProfileImport(profile: Profile | null, onSaved: (profile: Profile) => Promise<void>) {
+export function useProfileImport(profile: Profile | null, onSaved: (profile: Profile) => Promise<void>, preferredChoice?: AIChoice | null) {
   const { data, profileImport, context } = useServices()
   const [settings, setSettings] = useState<AISettings | null>(null), [draft, setDraft] = useState<ImportDraft | null>(null)
   const [stage, setStage] = useState<'idle' | 'selecting' | 'extracting' | 'parsing' | 'ready' | 'failed'>('idle')
@@ -17,7 +17,8 @@ export function useProfileImport(profile: Profile | null, onSaved: (profile: Pro
   const file = useRef<PdfSelection | null>(null), task = useRef<ImportTask | null>(null), alive = useRef(true), lock = useRef(false)
   const pending = useRef<ApplyImport | null>(null), early = useRef<ImportEvent[]>([]), starting = useRef(false)
   const selected = useRef<AIChoice | null>(null), [choice, setChoice] = useState<AIChoice | null>(null)
-  const importedProfileId = useRef<string | null>(null)
+  const [append, setAppend] = useState(false)
+  const targetProfileId = useRef<string | null>(null)
   function event(message: ImportEvent) {
     if (!alive.current) return
     if (!task.current) { if (starting.current) early.current.push(message); return }
@@ -51,15 +52,19 @@ export function useProfileImport(profile: Profile | null, onSaved: (profile: Pro
     } catch { if (alive.current) { setError('AI_CONNECT_FAILED'); setStage('failed') } }
     finally { starting.current = false; early.current = [] }
   }
-  async function upload() {
-    if (lock.current || !choice) return
-    lock.current = true; selected.current = choice; setRetryable(false); setError(''); setStage('selecting')
+  async function upload(parseImmediately = true) {
+    const modelChoice = preferredChoice === undefined ? choice : preferredChoice
+    if (lock.current || !modelChoice) return
+    lock.current = true; selected.current = modelChoice; setRetryable(false); setError(''); setStage('selecting')
     try {
       const result = await profileImport.selectPdf()
       if (!alive.current) { if (result.ok && result.value) void profileImport.discard({ fileId: result.value.fileId }); return }
       if (!result.ok) { setError(result.error); setStage('failed'); return }
       if (!result.value) { setStage('idle'); return }
-      file.current = result.value; await start()
+      if (file.current) await profileImport.discard({ fileId: file.current.fileId })
+      targetProfileId.current = append ? profile?.id ?? null : null
+      setDraft(null); setSaved(false); setFrozen(false); pending.current = null; task.current = null
+      file.current = result.value; if (parseImmediately) await start(); else setStage('idle')
     } catch { if (alive.current) { setError('PDF_INVALID'); setStage('failed') } }
     finally { lock.current = false }
   }
@@ -67,7 +72,7 @@ export function useProfileImport(profile: Profile | null, onSaved: (profile: Pro
     if (saving) return
     try {
       if (file.current) await profileImport.discard({ fileId: file.current.fileId })
-      file.current = null; task.current = null; pending.current = null
+      file.current = null; task.current = null; pending.current = null; targetProfileId.current = null
       setDraft(null); setError(''); setRetryable(false); setStage('idle'); setSaved(false); setFrozen(false)
     } catch { setError('STORAGE_UNAVAILABLE') }
   }
@@ -86,20 +91,23 @@ export function useProfileImport(profile: Profile | null, onSaved: (profile: Pro
       }
       return
     }
-    const input = pending.current ?? importSelection(draft, task.current.sessionId, crypto.randomUUID(), profile?.id ?? importedProfileId.current)
+    const input = pending.current ?? importSelection(draft, task.current.sessionId, crypto.randomUUID(), targetProfileId.current)
     if (!Object.keys(input.contact).length && !input.items.length && !input.facts.length && !input.links.length) { setError('noContent'); return }
     lock.current = true; setSaving(true); setError(''); pending.current = input; setFrozen(true)
     try {
       const result = await data.profiles.applyImport(input)
       if (!alive.current) return
       if (!result.ok) { setError(result.error); pending.current = null; setFrozen(false); return }
-      importedProfileId.current = result.value.profile.id
       context.setReferences({ profileId: result.value.profile.id })
-      setDraft(savedSelection(draft, input, result.value)); pending.current = null; setFrozen(false); setSaved(true)
+      // Main saves the complete reviewed selection and its initial snapshot atomically.
+      setDraft(null); pending.current = null; setFrozen(false); setSaved(true)
+      const source = file.current
+      file.current = null; task.current = null; targetProfileId.current = null
+      if (source) await profileImport.discard({ fileId: source.fileId })
       await onSaved(result.value.profile)
     } catch { if (alive.current) setError('STORAGE_UNAVAILABLE') }
     finally { lock.current = false; if (alive.current) setSaving(false) }
   }
-  return { settings, choice, retryable, draft, setDraft, stage, error, progress, saved, saving, frozen, upload, start, discard, save,
-    hasFile: Boolean(file.current), stop: () => { if (task.current) void profileImport.cancel({ sessionId: task.current.sessionId }).catch(() => setError('AI_CONNECT_FAILED')) } }
+  return { append, setAppend, settings, choice, retryable, draft, setDraft, stage, error, progress, saved, saving, frozen, upload, start, discard, save,
+    fileName: file.current?.name ?? '', hasFile: Boolean(file.current), stop: () => { if (task.current) void profileImport.cancel({ sessionId: task.current.sessionId }).catch(() => setError('AI_CONNECT_FAILED')) } }
 }
